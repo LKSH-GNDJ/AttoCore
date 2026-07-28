@@ -2,6 +2,7 @@ import React, { useState, useCallback } from "react";
 import ParamPanel from "./components/ParamPanel.jsx";
 import MembraneChart from "./components/MembraneChart.jsx";
 import VerilogViewer from "./components/VerilogViewer.jsx";
+import CrossbarPanel from "./components/CrossbarPanel.jsx";
 import { simulateFixed, generateHdl, health } from "./api/client.js";
 
 const CHOICES = [0, 1, 2, 3, 5, 8, 13, 21, 34, -2];
@@ -55,6 +56,7 @@ export default function App() {
         <ParamPanel params={params} setParams={setParams} onRun={runSimulation} onGenerateHdl={regenerateHdl} status={status} />
         <div className="content">
           <MembraneChart vTrace={trace.vTrace} spikes={trace.spikes} />
+          <CrossbarPanel checkBackend={checkBackend} setStatus={setStatus} />
           <VerilogViewer verilog={hdl.verilog} estimate={hdl.estimate} />
         </div>
       </main>

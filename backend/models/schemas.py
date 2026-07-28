@@ -55,3 +55,52 @@ class HdlRequest(BaseModel):
 class HdlResponse(BaseModel):
     verilog: str
     hardware_estimate: dict
+
+
+class CrossbarRequest(BaseModel):
+    n_inputs: int = Field(8, ge=1, le=64)
+    n_neurons: int = Field(4, ge=1, le=64)
+    width: int = Field(6, ge=2, le=32)
+    shift_n: int = Field(2, ge=1)
+    steps: int = Field(100, ge=1, le=2000)
+    p_spike: float = Field(0.15, ge=0.0, le=1.0)
+    seed: int = Field(0, ge=0)
+
+    @field_validator("shift_n")
+    @classmethod
+    def shift_less_than_width(cls, v, info):
+        width = info.data.get("width", 6)
+        if v >= width:
+            raise ValueError("shift_n must be less than width")
+        return v
+
+
+class CrossbarResponse(BaseModel):
+    v_history: list[list[int]]
+    spike_history: list[list[int]]
+    weights: list[list[int]]
+    n_inputs: int
+    n_neurons: int
+    total_spikes: int
+
+
+class StdpRequest(CrossbarRequest):
+    record_every: int = Field(10, ge=1, le=500)
+
+
+class StdpResponse(BaseModel):
+    v_history: list[list[int]]
+    spike_history: list[list[int]]
+    weight_history: list[list[list[int]]]
+    final_weights: list[list[int]]
+    n_inputs: int
+    n_neurons: int
+    total_spikes: int
+
+
+class RunSummary(BaseModel):
+    id: int
+    kind: str
+    created_at: float
+    params: dict
+    summary: dict

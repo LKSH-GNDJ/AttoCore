@@ -64,6 +64,17 @@
       <input type="number" id="meanInput" value="3" step="0.5" />
     </div>
 
+    <div class="card">
+      <h2>Crossbar + STDP (Phase 2)</h2>
+      <label>Inputs: <span class="val" id="cbInputsVal">8</span></label>
+      <input type="range" id="cbInputs" min="2" max="16" value="8" />
+      <label>Neurons: <span class="val" id="cbNeuronsVal">4</span></label>
+      <input type="range" id="cbNeurons" min="2" max="16" value="4" />
+      <label>Steps: <span class="val" id="cbStepsVal">150</span></label>
+      <input type="range" id="cbSteps" min="20" max="500" value="150" />
+      <button id="crossbarBtn" style="background:#a78bfa;">Run crossbar + STDP</button>
+    </div>
+
     <button id="runBtn">Run simulation</button>
     <button id="hdlBtn" style="background:#2a2f3d;color:var(--fg);">Regenerate Verilog</button>
     <div class="status" id="status">Backend: checking...</div>
@@ -88,6 +99,16 @@
         <div class="metric"><div class="n">--</div><div class="l">BRAM (kb)</div></div>
         <div class="metric"><div class="n">--</div><div class="l">Power (uW)</div></div>
       </div>
+    </div>
+
+    <div class="card">
+      <h2>Crossbar Spike Raster (post-synaptic, Phase 2)</h2>
+      <canvas id="crossbarRasterChart"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Synaptic Weight Evolution (mean |weight| per neuron over time)</h2>
+      <canvas id="weightEvoChart"></canvas>
     </div>
 
     <div class="card">
@@ -120,7 +141,7 @@ function syncLabels() {
 [widthEl, shiftEl, inWidthEl, nNeuronsEl, stepsEl].forEach(el => el.addEventListener("input", syncLabels));
 syncLabels();
 
-let vmemChart, spikeChart;
+let vmemChart, spikeChart, crossbarRasterChart, weightEvoChart;
 
 function makeCharts() {
   vmemChart = new Chart($("vmemChart"), {
@@ -132,6 +153,19 @@ function makeCharts() {
     type: "bar",
     data: { labels: [], datasets: [{ label: "spike", data: [], backgroundColor: "#f97373" }] },
     options: { animation: false, scales: { y: { max: 1, ticks: { stepSize: 1 } }, x: { ticks: { display: false } } } }
+  });
+  crossbarRasterChart = new Chart($("crossbarRasterChart"), {
+    type: "scatter",
+    data: { datasets: [{ label: "post spikes", data: [], backgroundColor: "#a78bfa", pointRadius: 3 }] },
+    options: { animation: false, scales: {
+      x: { title: { display: true, text: "cycle", color: "#8b93a7" }, ticks: { color: "#8b93a7" } },
+      y: { title: { display: true, text: "neuron id", color: "#8b93a7" }, ticks: { stepSize: 1, color: "#8b93a7" } }
+    } }
+  });
+  weightEvoChart = new Chart($("weightEvoChart"), {
+    type: "line",
+    data: { labels: [], datasets: [] },
+    options: { animation: false, scales: { x: { ticks: { display: false } } } }
   });
 }
 makeCharts();
@@ -206,8 +240,46 @@ async function regenerateHdl() {
   `;
 }
 
+async function runCrossbarStdp() {
+  if (!(await checkHealth())) return;
+  const n_inputs = parseInt($("cbInputs").value), n_neurons = parseInt($("cbNeurons").value),
+        steps = parseInt($("cbSteps").value);
+
+  const res = await fetch(`${API_BASE}/api/crossbar/stdp`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ n_inputs, n_neurons, width: 6, shift_n: 2, steps, p_spike: 0.15, seed: 0, record_every: Math.max(1, Math.floor(steps / 20)) })
+  });
+  if (!res.ok) { $("status").textContent = "Crossbar error: " + (await res.text()); $("status").className = "status err"; return; }
+  const data = await res.json();
+
+  const raster = [];
+  data.spike_history.forEach((row, t) => row.forEach((s, n) => { if (s) raster.push({ x: t, y: n }); }));
+  crossbarRasterChart.data.datasets[0].data = raster;
+  crossbarRasterChart.update();
+
+  const nSnapshots = data.weight_history.length;
+  const labels = data.weight_history.map((_, i) => i);
+  const perNeuronMeanAbs = Array.from({ length: n_neurons }, (_, i) =>
+    data.weight_history.map(snap => snap[i].reduce((a, w) => a + Math.abs(w), 0) / snap[i].length)
+  );
+  const palette = ["#7dd3fc", "#f97373", "#a78bfa", "#34d399", "#fbbf24", "#f472b6"];
+  weightEvoChart.data.labels = labels;
+  weightEvoChart.data.datasets = perNeuronMeanAbs.map((series, i) => ({
+    label: `neuron ${i}`, data: series, borderColor: palette[i % palette.length], pointRadius: 0
+  }));
+  weightEvoChart.update();
+
+  $("status").textContent = `Backend: connected -- crossbar: ${data.total_spikes} post-spikes over ${steps} cycles, ${nSnapshots} weight snapshots`;
+}
+
 $("runBtn").addEventListener("click", runSimulation);
 $("hdlBtn").addEventListener("click", regenerateHdl);
+$("crossbarBtn").addEventListener("click", runCrossbarStdp);
+[$("cbInputs"), $("cbNeurons"), $("cbSteps")].forEach(el => el.addEventListener("input", () => {
+  $("cbInputsVal").textContent = $("cbInputs").value;
+  $("cbNeuronsVal").textContent = $("cbNeurons").value;
+  $("cbStepsVal").textContent = $("cbSteps").value;
+}));
 checkHealth();
 </script>
 </body>

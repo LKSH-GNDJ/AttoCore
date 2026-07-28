@@ -28,12 +28,20 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.core.lif_sim import simulate_float, simulate_fixed_point, estimate_hardware_metrics
 from backend.core.hdl_generator import generate_verilog
+from backend.core.crossbar_sim import Crossbar, random_poisson_spike_trains
+from backend.core.stdp import run_crossbar_with_stdp, build_stdp_lut
+from backend.core.persistence import save_run, list_runs, delete_all_runs
 from backend.models.schemas import (
     SimulateFloatRequest,
     SimulateFixedRequest,
     SimulateResponse,
     HdlRequest,
     HdlResponse,
+    CrossbarRequest,
+    CrossbarResponse,
+    StdpRequest,
+    StdpResponse,
+    RunSummary,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -94,4 +102,65 @@ def hdl_generate_endpoint(req: HdlRequest):
         return {"verilog": verilog, "hardware_estimate": estimate}
     except Exception as e:
         logger.exception("hdl_generate failed")
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/api/crossbar/simulate", response_model=CrossbarResponse)
+def crossbar_simulate_endpoint(req: CrossbarRequest):
+    try:
+        cb = Crossbar(n_inputs=req.n_inputs, n_neurons=req.n_neurons,
+                      width=req.width, shift_n=req.shift_n, seed=req.seed)
+        trains = random_poisson_spike_trains(req.n_inputs, req.steps, p_spike=req.p_spike, seed=req.seed)
+        result = cb.run(trains)
+        total_spikes = sum(sum(row) for row in result["spike_history"])
+
+        save_run("crossbar", req.model_dump(), {"total_spikes": total_spikes})
+
+        return {
+            "v_history": result["v_history"],
+            "spike_history": result["spike_history"],
+            "weights": result["weights"],
+            "n_inputs": result["n_inputs"],
+            "n_neurons": result["n_neurons"],
+            "total_spikes": total_spikes,
+        }
+    except Exception as e:
+        logger.exception("crossbar_simulate failed")
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/api/crossbar/stdp", response_model=StdpResponse)
+def crossbar_stdp_endpoint(req: StdpRequest):
+    try:
+        cb = Crossbar(n_inputs=req.n_inputs, n_neurons=req.n_neurons,
+                      width=req.width, shift_n=req.shift_n, seed=req.seed)
+        trains = random_poisson_spike_trains(req.n_inputs, req.steps, p_spike=req.p_spike, seed=req.seed)
+        lut = build_stdp_lut()
+        result = run_crossbar_with_stdp(cb, trains, lut=lut, record_every=req.record_every)
+        total_spikes = sum(sum(row) for row in result["spike_history"])
+
+        save_run("crossbar_stdp", req.model_dump(), {"total_spikes": total_spikes})
+
+        return {**result, "total_spikes": total_spikes}
+    except Exception as e:
+        logger.exception("crossbar_stdp failed")
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.get("/api/runs", response_model=list[RunSummary])
+def list_runs_endpoint(kind: str | None = None, limit: int = 50):
+    try:
+        return list_runs(kind=kind, limit=limit)
+    except Exception as e:
+        logger.exception("list_runs failed")
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.delete("/api/runs")
+def clear_runs_endpoint():
+    try:
+        delete_all_runs()
+        return {"status": "cleared"}
+    except Exception as e:
+        logger.exception("clear_runs failed")
         raise HTTPException(status_code=400, detail=str(e))

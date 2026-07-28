@@ -1,64 +1,155 @@
-# Neuromorphic Core - Interactive Educational Simulator
+<p align="center">
+  <img src="neuromorphic-core-logo.svg" alt="Neuromorphic Core" width="440">
+</p>
 
-A full-stack take on Phase 1: the single-neuron LIF core now sits behind a
-FastAPI backend with two frontend options, structured similarly to a
-typical FastAPI + React project layout (backend/, frontend/, frontend_react/,
-data/, logs/, requirements.txt, start scripts).
+<p align="center">
+  <a href="https://github.com/LKSH-GNDJ/neuromorphic-core/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/LKSH-GNDJ/neuromorphic-core/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
+</p>
+
+# Neuromorphic Core -- Interactive Educational Simulator
+
+An educational neuromorphic computing platform: a digital Leaky
+Integrate-and-Fire (LIF) neuron core, a multi-neuron synaptic crossbar
+with STDP learning, a FastAPI backend, and two frontend options -- all
+inspired by the PRD's vision of a transparent hardware/software co-design
+teaching tool (ODIN/SpiNNaker-style architecture, no third-party code
+copied -- see Citations below).
 
 ```
 neuromorphic-core/
+├── neuromorphic-core-logo.svg / -mark.svg   Wordmark + standalone mark
 ├── backend/
-│   ├── api.py                FastAPI routes (simulate, HDL generation, health)
+│   ├── api.py                 FastAPI routes
 │   ├── core/
-│   │   ├── lif_sim.py         LIF math -- float + fixed-point, reused/adapted from Phase 1
-│   │   └── hdl_generator.py   Jinja2-based dynamic Verilog generation (the PRD's "HDL dump" feature)
-│   ├── models/schemas.py      Pydantic v2 request/response schemas
-│   └── templates/lif_neuron.v.j2   Parameterized Verilog template
-├── frontend/                 Zero-build static UI (vanilla JS + Chart.js CDN) -- no npm needed
-│   └── index.html
-├── frontend_react/           Recommended UI (Vite + React + recharts)
-│   ├── package.json, vite.config.js, index.html
-│   └── src/{App.jsx, main.jsx, api/client.js, components/}
-├── hdl/                      Phase 1's static reference core + testbench (see hdl/README notes below)
-├── python/                   Phase 1's standalone CLI scripts (plots, golden-model vector generation)
-├── data/, logs/              Empty, gitignored (created for you to use later -- e.g. simulation history)
-├── cli.py                    Command-line entry point, no web server required
-├── requirements.txt, .env.example, .gitignore, LICENSE
-├── start_backend.sh, start_frontend.sh, frontend_react/start_react.sh
+│   │   ├── lif_sim.py          Single-neuron LIF math (float + fixed-point)
+│   │   ├── crossbar_sim.py     Phase 2: N-input x M-neuron synaptic crossbar
+│   │   ├── stdp.py             Phase 2: pair-based STDP, LUT-driven
+│   │   ├── persistence.py      Phase 2: SQLite run history (stdlib only)
+│   │   └── hdl_generator.py    Jinja2-based dynamic Verilog generation
+│   ├── models/schemas.py       Pydantic v2 request/response schemas
+│   └── templates/lif_neuron.v.j2
+├── frontend/                  Zero-build static UI (vanilla JS + Chart.js CDN)
+├── frontend_react/            Vite + React + recharts (recommended)
+├── hdl/
+│   ├── lif_neuron.v            Single-neuron core
+│   ├── crossbar_core.v         Phase 2: multi-neuron crossbar (reuses lif_neuron.v)
+│   ├── stdp_update.v           Phase 2: TDMA-style STDP hardware engine
+│   └── *_tb.v                  Self-checking testbenches
+├── python/                    Standalone CLI scripts + golden-vector generators
+├── tests/                     Regression tests (arithmetic audits, see Audit log)
+├── data/, logs/               Empty, gitignored
+├── .github/workflows/ci.yml   Runs everything this sandbox couldn't (see below)
+├── cli.py, requirements.txt, .env.example, .gitignore, LICENSE
+└── start_backend.sh, start_frontend.sh, frontend_react/start_react.sh
 ```
+
+## What's new in Phase 2 (built by impact)
+
+Ranked by how much closer each gets the repo to the PRD's actual vision:
+
+1. **Multi-neuron crossbar** (`backend/core/crossbar_sim.py`,
+   `hdl/crossbar_core.v`) -- the single neuron from Phase 1 becomes an
+   N-input x M-neuron all-to-all synaptic array, matching the PRD's
+   "neurosynaptic crossbar topology." Reuses the already-audited
+   `lif_neuron.v` per neuron rather than duplicating its logic.
+2. **STDP learning** (`backend/core/stdp.py`, `hdl/stdp_update.v`) --
+   pair-based Spike-Timing-Dependent Plasticity, implemented the way the
+   PRD says hardware actually has to do it: a small pre-computed LUT
+   indexed by bucketed `|delta_t|`, not a live `exp()`. The Python side is
+   tested and demonstrably learns (weights measurably shift toward
+   correlated inputs over a run). The Verilog side is architecturally
+   sound but carries a more cautious "not yet golden-model verified" label
+   than the rest of the HDL -- see Audit log.
+3. **Run persistence** (`backend/core/persistence.py`) -- SQLite via the
+   stdlib only (no new dependency), so the GUI's run history is real
+   instead of aspirational.
+4. **GitHub Actions CI** (`.github/workflows/ci.yml`) -- the actual fix
+   for "couldn't test this in the sandbox": once this is pushed to GitHub,
+   CI installs `fastapi`/`uvicorn`, boots the real server and hits it with
+   `curl`, installs Icarus Verilog and runs *both* Verilog testbenches, and
+   builds the React frontend with `npm`. Everything this README previously
+   had to describe as "hand-verified" or "untested" gets machine-verified
+   on every push from here on.
+
+Not done in Phase 2 (still open): real synthesis (Vivado/yosys) replacing
+the heuristic resource estimator, AER/NoC routing, and a golden-model
+testbench for `stdp_update.v` specifically.
+
+## What's actually verified vs. not
 
 | Piece | Status |
 |---|---|
-| `backend/core/lif_sim.py` (float + fixed-point math) | **Ran directly**, smoke-tested with plain Python |
-| `backend/core/hdl_generator.py` + Jinja2 template | **Ran directly**, output inspected and matches Phase 1's hand-written `hdl/lif_neuron.v` |
-| `cli.py` (`simulate` and `hdl` subcommands) | **Ran directly**, both work end-to-end |
-| `backend/api.py` (FastAPI routes) | Written against standard FastAPI/Pydantic v2 patterns, syntax-checked, **not live-tested** (no `fastapi`/`uvicorn` installed, no network to install them) |
-| `frontend/index.html` (static) | Written and reviewed, **not opened in a browser against a running backend** here |
-| `frontend_react/*` | Written and reviewed, **`npm install` not run**, so dependency resolution / build hasn't been verified |
-| `hdl/lif_neuron.v` + testbench | Same as Phase 1: hand-verified against the golden model's arithmetic, not simulator-verified (no `iverilog` available) |
-
-Run `pip install -r requirements.txt` and `./start_backend.sh`, then either
-`./start_frontend.sh` (static, instant) or `cd frontend_react && ./start_react.sh`
-(needs npm), and please flag anything that doesn't wire up -- that's the
-fastest way to close the gap between "written carefully" and "verified."
+| `backend/core/lif_sim.py`, `crossbar_sim.py`, `stdp.py`, `persistence.py` | **Ran directly**, including an end-to-end crossbar+STDP run that measurably learns |
+| `hdl_generator.py` + Jinja2 template | **Ran directly**, output matches the hand-written core |
+| `tests/test_accumulator_width.py`, `tests/test_crossbar_arithmetic.py` | **Ran directly** -- see Audit log, these caught a real bug |
+| `cli.py` | **Ran directly**, end-to-end |
+| `backend/api.py` (incl. new crossbar/STDP/runs endpoints) | Written to standard FastAPI/Pydantic v2 patterns, endpoint *bodies* exercised directly (bypassing the decorator layer, which needs `fastapi` installed); **CI now boots the real server on every push** |
+| `frontend/index.html`, `frontend_react/*` | Written and reviewed; **CI now builds the React app on every push**; neither has been opened in a live browser against a running backend here |
+| `hdl/lif_neuron.v`, `crossbar_core.v` + testbenches | Golden-model verified at the arithmetic level (Python emulates the exact fixed-width Verilog semantics); **CI now actually simulates both with Icarus Verilog on every push** |
+| `hdl/stdp_update.v` | Architecturally reasoned through, **not** golden-model verified -- see the honesty note at the top of that file |
 
 ## Running it
 
 ```bash
-# 1. Backend
 pip install -r requirements.txt
-./start_backend.sh                 # http://localhost:8000, docs at /docs
+./start_backend.sh                       # http://localhost:8000, docs at /docs
+./start_frontend.sh                      # static UI, http://localhost:5500
+# or: cd frontend_react && ./start_react.sh   # http://localhost:5173
 
-# 2a. Static frontend (no build step)
-./start_frontend.sh                # http://localhost:5500
-
-# 2b. OR the React frontend (recommended once npm-verified)
-cd frontend_react && ./start_react.sh   # http://localhost:5173
-
-# Or skip the web stack entirely:
+# No web stack:
 python3 cli.py simulate --width 6 --shift-n 2 --steps 64
 python3 cli.py hdl --width 6 --shift-n 2 --in-width 8 --neurons 16
+
+# Regression tests:
+python3 -m pytest tests/ -v
 ```
+
+## GitHub setup
+
+This repo is ready to push as-is:
+
+```bash
+git remote add origin git@github.com:LKSH-GNDJ/neuromorphic-core.git
+git branch -M main
+git push -u origin main
+```
+
+CI (`.github/workflows/ci.yml`) runs automatically on push/PR to `main`
+and covers Python tests, a live FastAPI boot check, both Verilog
+testbenches via Icarus Verilog, and a React production build -- the four
+things this sandbox had no network access to verify itself.
+
+## Audit log
+
+A debug/audit pass (carried over from Phase 1, extended in Phase 2) found
+and fixed one real hardware bug plus several smaller issues:
+
+**Accumulator headroom bug (fixed).** `ACC_WIDTH` in `lif_neuron.v` was
+originally `WIDTH + 2`, independent of `IN_WIDTH`. Since the GUI allows
+`IN_WIDTH` up to 16 while `WIDTH` can be as low as 4, the intermediate sum
+could exceed what `ACC_WIDTH` bits represent and silently wrap around in
+two's complement instead of triggering overflow -> spike -- wrong (usually
+missed) spikes with no visible symptom for small test values. Found by
+emulating the RTL's exact fixed-width arithmetic in Python and diffing
+against the golden model: **33 of 105 tested configs disagreed.** Fixed
+with `ACC_WIDTH = max(WIDTH, IN_WIDTH) + 3`; re-verified at 0/105
+mismatches. Permanent regression test: `tests/test_accumulator_width.py`.
+
+**Same class of bug, checked proactively in Phase 2.** Before shipping
+`crossbar_core.v`, its two-stage arithmetic (weighted-sum accumulator ->
+per-neuron LIF core) was checked the same way across the crossbar's full
+parameter space (108 configs). Result: 0 mismatches on the first pass --
+the fixed `ACC_WIDTH` formula from the Phase 1 fix generalized correctly.
+Permanent regression test: `tests/test_crossbar_arithmetic.py`.
+
+**Smaller fixes:** an unused `ValidationError` import in `backend/api.py`;
+a missing `shift_n < width` validator on `HdlRequest` (present on
+`SimulateFixedRequest` but not the other schema, causing inconsistent 422
+vs. 400 for the same bad input); both frontends could select an invalid
+`shift_n >= width` via independent sliders -- now clamped live; and the
+heuristic resource/power estimator was sized off the old (buggy)
+`WIDTH + 2` formula.
 
 ## Citations (concepts only, no code copied)
 
@@ -68,3 +159,24 @@ python3 cli.py hdl --width 6 --shift-n 2 --in-width 8 --neurons 16
   No ODIN source files are included here.
 - Furber, S. et al., the SpiNNaker project (Univ. of Manchester) --
   conceptual inspiration for AER/multicast routing (not yet implemented).
+
+## Licensing summary
+
+- **This repo's original code and logos:** MIT (see `LICENSE`).
+- **numpy, matplotlib, fastapi, pydantic, jinja2, uvicorn:** BSD / MIT.
+- **react, react-dom, vite, recharts, Chart.js (CDN):** MIT.
+- **PyTorch / snnTorch / Norse** (optional, later phases): BSD / MIT /
+  LGPL-3.0 respectively.
+- Not legal advice; have an actual lawyer review this before any
+  commercial FPGA deployment, especially regarding the ODIN/SpiNNaker-
+  adjacent patent landscape.
+
+## Suggested Phase 3
+
+- Golden-model testbench for `stdp_update.v` specifically (the one HDL
+  piece that doesn't have one yet).
+- Replace the heuristic resource/power estimator with a real synthesis
+  call (`yosys` is easiest to integrate without a Xilinx license).
+- AER/NoC routing for multi-core spike delivery.
+- Persist full traces (not just summaries) to `data/` for run comparison
+  in the GUI.

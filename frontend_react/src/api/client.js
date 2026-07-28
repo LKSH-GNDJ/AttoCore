@@ -29,3 +29,7 @@ export function simulateFloat({ u, beta, theta }) {
 export function generateHdl({ width, shift_n, in_width, n_neurons }) {
   return post("/hdl/generate", { width, shift_n, in_width, n_neurons });
 }
+
+export function crossbarStdp({ n_inputs, n_neurons, width, shift_n, steps, p_spike, seed, record_every }) {
+  return post("/crossbar/stdp", { n_inputs, n_neurons, width, shift_n, steps, p_spike, seed, record_every });
+}
