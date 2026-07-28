@@ -159,24 +159,3 @@ heuristic resource/power estimator was sized off the old (buggy)
   No ODIN source files are included here.
 - Furber, S. et al., the SpiNNaker project (Univ. of Manchester) --
   conceptual inspiration for AER/multicast routing (not yet implemented).
-
-## Licensing summary
-
-- **This repo's original code and logos:** MIT (see `LICENSE`).
-- **numpy, matplotlib, fastapi, pydantic, jinja2, uvicorn:** BSD / MIT.
-- **react, react-dom, vite, recharts, Chart.js (CDN):** MIT.
-- **PyTorch / snnTorch / Norse** (optional, later phases): BSD / MIT /
-  LGPL-3.0 respectively.
-- Not legal advice; have an actual lawyer review this before any
-  commercial FPGA deployment, especially regarding the ODIN/SpiNNaker-
-  adjacent patent landscape.
-
-## Suggested Phase 3
-
-- Golden-model testbench for `stdp_update.v` specifically (the one HDL
-  piece that doesn't have one yet).
-- Replace the heuristic resource/power estimator with a real synthesis
-  call (`yosys` is easiest to integrate without a Xilinx license).
-- AER/NoC routing for multi-core spike delivery.
-- Persist full traces (not just summaries) to `data/` for run comparison
-  in the GUI.
