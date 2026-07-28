@@ -1,4 +1,4 @@
-# Neuromorphic Core -- Interactive Educational Simulator
+# Neuromorphic Core - Interactive Educational Simulator
 
 A full-stack take on Phase 1: the single-neuron LIF core now sits behind a
 FastAPI backend with two frontend options, structured similarly to a
