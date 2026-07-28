@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Neuromorphic Core -- Interactive Simulator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root { --bg:#0f1117; --panel:#181b25; --line:#2a2f3d; --fg:#e6e8ee; --accent:#7dd3fc; --spike:#f97373; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  header { padding:16px 24px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:12px; }
+  header h1 { font-size:16px; margin:0; letter-spacing:0.02em; }
+  header span { color:#8b93a7; font-size:12px; }
+  main { display:grid; grid-template-columns: 320px 1fr; gap:0; height: calc(100vh - 57px); }
+  .panel { padding:20px; border-right:1px solid var(--line); overflow-y:auto; }
+  .content { padding:20px; overflow-y:auto; }
+  label { display:block; font-size:12px; color:#8b93a7; margin-top:14px; margin-bottom:4px; }
+  input[type=range] { width:100%; }
+  input[type=number] { width:100%; background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:4px; padding:6px 8px; }
+  .val { color:var(--accent); font-size:12px; }
+  button { margin-top:18px; width:100%; background:var(--accent); color:#0f1117; border:none; border-radius:4px; padding:10px; font-weight:600; cursor:pointer; }
+  button:hover { opacity:0.9; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
+  .card h2 { font-size:13px; margin:0 0 10px 0; color:#8b93a7; text-transform:uppercase; letter-spacing:0.05em; }
+  canvas { max-height: 220px; }
+  pre { background:#0b0d13; border:1px solid var(--line); border-radius:6px; padding:12px; overflow-x:auto; font-size:12px; line-height:1.5; }
+  .metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .metric { background:#0b0d13; border:1px solid var(--line); border-radius:6px; padding:10px; text-align:center; }
+  .metric .n { font-size:18px; color:var(--accent); }
+  .metric .l { font-size:10px; color:#8b93a7; margin-top:4px; }
+  .status { font-size:11px; color:#8b93a7; margin-top:10px; }
+  .status.err { color:var(--spike); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>NEUROMORPHIC CORE</h1>
+  <span>interactive LIF neuron simulator + HDL generator -- Phase 1</span>
+</header>
+
+<main>
+  <div class="panel">
+    <div class="card">
+      <h2>Hardware Parameters</h2>
+      <label>Accumulator width (bits): <span class="val" id="widthVal">6</span></label>
+      <input type="range" id="width" min="4" max="16" value="6" />
+
+      <label>Decay shift N (beta = 2^-N): <span class="val" id="shiftVal">2</span></label>
+      <input type="range" id="shift" min="1" max="8" value="2" />
+
+      <label>Input width (bits): <span class="val" id="inWidthVal">8</span></label>
+      <input type="range" id="inWidth" min="4" max="16" value="8" />
+
+      <label>Neurons (for resource estimate): <span class="val" id="nNeuronsVal">16</span></label>
+      <input type="range" id="nNeurons" min="1" max="256" value="16" />
+    </div>
+
+    <div class="card">
+      <h2>Stimulus</h2>
+      <label>Time steps: <span class="val" id="stepsVal">64</span></label>
+      <input type="range" id="steps" min="16" max="256" value="64" />
+      <label>Mean input current</label>
+      <input type="number" id="meanInput" value="3" step="0.5" />
+    </div>
+
+    <button id="runBtn">Run simulation</button>
+    <button id="hdlBtn" style="background:#2a2f3d;color:var(--fg);">Regenerate Verilog</button>
+    <div class="status" id="status">Backend: checking...</div>
+  </div>
+
+  <div class="content">
+    <div class="card">
+      <h2>Membrane Potential (fixed-point, hardware-matching)</h2>
+      <canvas id="vmemChart"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Spike Raster</h2>
+      <canvas id="spikeChart"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Heuristic Resource / Power Estimate</h2>
+      <div class="metrics" id="metrics">
+        <div class="metric"><div class="n">--</div><div class="l">Flip-flops</div></div>
+        <div class="metric"><div class="n">--</div><div class="l">LUTs</div></div>
+        <div class="metric"><div class="n">--</div><div class="l">BRAM (kb)</div></div>
+        <div class="metric"><div class="n">--</div><div class="l">Power (uW)</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Generated Verilog (lif_neuron.v)</h2>
+      <pre id="verilogOut">// click "Regenerate Verilog" once the backend is running</pre>
+    </div>
+  </div>
+</main>
+
+<script>
+const API_BASE = window.ATTOCORE_API_BASE || "http://localhost:8000";
+
+const $ = (id) => document.getElementById(id);
+const widthEl = $("width"), shiftEl = $("shift"), inWidthEl = $("inWidth"),
+      nNeuronsEl = $("nNeurons"), stepsEl = $("steps"), meanInputEl = $("meanInput");
+
+function syncLabels() {
+  // shift_n must stay < width (hardware constraint, see backend/models/schemas.py).
+  // Clamp the slider's own max, and its value if needed, whenever width changes.
+  const maxShift = Math.max(1, parseInt(widthEl.value) - 1);
+  shiftEl.max = maxShift;
+  if (parseInt(shiftEl.value) > maxShift) shiftEl.value = maxShift;
+
+  $("widthVal").textContent = widthEl.value;
+  $("shiftVal").textContent = shiftEl.value;
+  $("inWidthVal").textContent = inWidthEl.value;
+  $("nNeuronsVal").textContent = nNeuronsEl.value;
+  $("stepsVal").textContent = stepsEl.value;
+}
+[widthEl, shiftEl, inWidthEl, nNeuronsEl, stepsEl].forEach(el => el.addEventListener("input", syncLabels));
+syncLabels();
+
+let vmemChart, spikeChart;
+
+function makeCharts() {
+  vmemChart = new Chart($("vmemChart"), {
+    type: "line",
+    data: { labels: [], datasets: [{ label: "v_mem", data: [], borderColor: "#7dd3fc", pointRadius: 0, tension: 0.15 }] },
+    options: { animation: false, scales: { x: { ticks: { display: false } } } }
+  });
+  spikeChart = new Chart($("spikeChart"), {
+    type: "bar",
+    data: { labels: [], datasets: [{ label: "spike", data: [], backgroundColor: "#f97373" }] },
+    options: { animation: false, scales: { y: { max: 1, ticks: { stepSize: 1 } }, x: { ticks: { display: false } } } }
+  });
+}
+makeCharts();
+
+function randomWeightedInputs(steps, mean) {
+  const choices = [0, 1, 2, 3, 5, 8, 13, 21, 34, -2];
+  const out = [];
+  for (let i = 0; i < steps; i++) {
+    out.push(choices[Math.floor(Math.random() * choices.length)]);
+  }
+  return out;
+}
+
+async function checkHealth() {
+  try {
+    const r = await fetch(`${API_BASE}/api/health`);
+    if (r.ok) { $("status").textContent = "Backend: connected"; $("status").className = "status"; return true; }
+    throw new Error("bad status");
+  } catch (e) {
+    $("status").textContent = "Backend: not reachable at " + API_BASE + " -- start it with `uvicorn backend.api:app --reload`";
+    $("status").className = "status err";
+    return false;
+  }
+}
+
+async function runSimulation() {
+  if (!(await checkHealth())) return;
+  const width = parseInt(widthEl.value), shift_n = parseInt(shiftEl.value),
+        steps = parseInt(stepsEl.value);
+  const weighted_inputs = randomWeightedInputs(steps, parseFloat(meanInputEl.value));
+
+  const res = await fetch(`${API_BASE}/api/simulate/fixed`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ weighted_inputs, width, shift_n })
+  });
+  if (!res.ok) { $("status").textContent = "Simulation error: " + (await res.text()); $("status").className = "status err"; return; }
+  const data = await res.json();
+
+  const labels = data.v_trace.map((_, i) => i);
+  vmemChart.data.labels = labels;
+  vmemChart.data.datasets[0].data = data.v_trace;
+  vmemChart.update();
+
+  spikeChart.data.labels = labels;
+  spikeChart.data.datasets[0].data = data.spikes;
+  spikeChart.update();
+
+  $("status").textContent = `Backend: connected -- ${data.spike_count} spikes over ${steps} cycles`;
+}
+
+async function regenerateHdl() {
+  if (!(await checkHealth())) return;
+  const width = parseInt(widthEl.value), shift_n = parseInt(shiftEl.value),
+        in_width = parseInt(inWidthEl.value), n_neurons = parseInt(nNeuronsEl.value);
+
+  const res = await fetch(`${API_BASE}/api/hdl/generate`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ width, shift_n, in_width, n_neurons })
+  });
+  if (!res.ok) { $("status").textContent = "HDL gen error: " + (await res.text()); $("status").className = "status err"; return; }
+  const data = await res.json();
+
+  $("verilogOut").textContent = data.verilog;
+
+  const m = data.hardware_estimate;
+  const metricsEl = $("metrics");
+  metricsEl.innerHTML = `
+    <div class="metric"><div class="n">${m.estimated_flip_flops}</div><div class="l">Flip-flops</div></div>
+    <div class="metric"><div class="n">${m.estimated_luts}</div><div class="l">LUTs</div></div>
+    <div class="metric"><div class="n">${m.estimated_bram_kb}</div><div class="l">BRAM (kb)</div></div>
+    <div class="metric"><div class="n">${m.estimated_power_uw}</div><div class="l">Power (uW)</div></div>
+  `;
+}
+
+$("runBtn").addEventListener("click", runSimulation);
+$("hdlBtn").addEventListener("click", regenerateHdl);
+checkHealth();
+</script>
+</body>
+</html>
