@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-cli.py -- command-line interface into the neuromorphic core, no web server
+cli.py -- command-line interface into AttoCore, no web server
 required. Mirrors the role of a standalone CLI in the AttoSense-style
 layout (there: bot.py).
 
@@ -41,7 +41,7 @@ def cmd_hdl(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Neuromorphic core CLI")
+    parser = argparse.ArgumentParser(description="AttoCore CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
     sim = sub.add_parser("simulate", help="Run a fixed-point LIF simulation")

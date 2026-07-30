@@ -1,13 +1,13 @@
 <p align="center">
-  <img src="neuromorphic-core-logo.svg" alt="Neuromorphic Core" width="440">
+  <img src="attocore_logo.svg" alt="AttoCore" width="440">
 </p>
 
 <p align="center">
-  <a href="https://github.com/LKSH-GNDJ/neuromorphic-core/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/LKSH-GNDJ/neuromorphic-core/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/LKSH-GNDJ/attocore/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/LKSH-GNDJ/attocore/actions/workflows/ci.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
 </p>
 
-# Neuromorphic Core -- Interactive Educational Simulator
+# AttoCore -- Interactive Educational Neuromorphic Simulator
 
 An educational neuromorphic computing platform: a digital Leaky
 Integrate-and-Fire (LIF) neuron core, a multi-neuron synaptic crossbar
@@ -17,8 +17,8 @@ teaching tool (ODIN/SpiNNaker-style architecture, no third-party code
 copied -- see Citations below).
 
 ```
-neuromorphic-core/
-├── neuromorphic-core-logo.svg / -mark.svg   Wordmark + standalone mark
+attocore/
+├── attocore_logo.svg / attocore_mark.svg    Wordmark + standalone mark
 ├── backend/
 │   ├── api.py                 FastAPI routes
 │   ├── core/
@@ -87,7 +87,7 @@ testbench for `stdp_update.v` specifically.
 | `backend/api.py` (incl. new crossbar/STDP/runs endpoints) | Written to standard FastAPI/Pydantic v2 patterns, endpoint *bodies* exercised directly (bypassing the decorator layer, which needs `fastapi` installed); **CI now boots the real server on every push** |
 | `frontend/index.html`, `frontend_react/*` | Written and reviewed; **CI now builds the React app on every push**; neither has been opened in a live browser against a running backend here |
 | `hdl/lif_neuron.v`, `crossbar_core.v` + testbenches | Golden-model verified at the arithmetic level (Python emulates the exact fixed-width Verilog semantics); **CI now actually simulates both with Icarus Verilog on every push** |
-| `hdl/stdp_update.v` | Architecturally reasoned through, **not** golden-model verified -- see the honesty note at the top of that file |
+| `hdl/stdp_update.v` | Queue pointer mechanics **verified** (`tests/test_stdp_queue_mechanics.py`, after finding and fixing two real bugs there); STDP math/timing **not** golden-model verified; CI elaborates it for syntax errors only -- see the honesty note at the top of that file |
 
 ## Running it
 
@@ -110,7 +110,7 @@ python3 -m pytest tests/ -v
 This repo is ready to push as-is:
 
 ```bash
-git remote add origin git@github.com:LKSH-GNDJ/neuromorphic-core.git
+git remote add origin git@github.com:LKSH-GNDJ/attocore.git
 git branch -M main
 git push -u origin main
 ```
@@ -143,6 +143,31 @@ parameter space (108 configs). Result: 0 mismatches on the first pass --
 the fixed `ACC_WIDTH` formula from the Phase 1 fix generalized correctly.
 Permanent regression test: `tests/test_crossbar_arithmetic.py`.
 
+**Two real bugs in `stdp_update.v`'s pending-update queue (fixed).** A
+follow-up debug pass wrote a Python emulation of the queue's pointer
+arithmetic rather than trusting the "architecturally reasoned through"
+label the file originally shipped with. First bug: 7-bit pointers (sized
+for a different circular-buffer pattern) were used unmasked as indices
+into a 64-entry array, out of range for pointer values 64-127. Second bug,
+introduced while fixing the first: masking the array index to 6 bits while
+keeping the 7-bit pointer's full-check formula mixed two incompatible
+circular-buffer patterns -- the full check never tripped until the
+pointers were 127 apart, so a 100-item single-cycle burst produced **36
+silent collisions** instead of the expected 37 clean drops. Fixed by
+switching to 6-bit pointers matching `QUEUE_DEPTH` exactly (the simpler
+"waste one slot" pattern), where the two schemes can't be mixed. A third,
+independent issue was fixed in the same pass: the enqueue loop can add
+multiple entries in one clock cycle (the normal case), but was computing
+each entry's slot from `q_tail` itself, which only updates via
+non-blocking assignment -- multiple simultaneous enqueues would have
+collided on the same slot. Fixed with a blocking `next_tail` scratch
+pointer. All three verified via `tests/test_stdp_queue_mechanics.py`
+(0 collisions, 0 out-of-range, correct conservation across 5000 cycles of
+randomized concurrent bursts). This tests the queue's pointer mechanics
+only, not the STDP math itself -- see the updated honesty note at the top
+of `hdl/stdp_update.v`. CI now at least elaborates this file for syntax
+errors on every push, though no functional testbench exists for it yet.
+
 **Smaller fixes:** an unused `ValidationError` import in `backend/api.py`;
 a missing `shift_n < width` validator on `HdlRequest` (present on
 `SimulateFixedRequest` but not the other schema, causing inconsistent 422
@@ -159,3 +184,24 @@ heuristic resource/power estimator was sized off the old (buggy)
   No ODIN source files are included here.
 - Furber, S. et al., the SpiNNaker project (Univ. of Manchester) --
   conceptual inspiration for AER/multicast routing (not yet implemented).
+
+## Licensing summary
+
+- **This repo's original code and logos:** MIT (see `LICENSE`).
+- **numpy, matplotlib, fastapi, pydantic, jinja2, uvicorn:** BSD / MIT.
+- **react, react-dom, vite, recharts, Chart.js (CDN):** MIT.
+- **PyTorch / snnTorch / Norse** (optional, later phases): BSD / MIT /
+  LGPL-3.0 respectively.
+- Not legal advice; have an actual lawyer review this before any
+  commercial FPGA deployment, especially regarding the ODIN/SpiNNaker-
+  adjacent patent landscape.
+
+## Suggested Phase 3
+
+- Golden-model testbench for `stdp_update.v` specifically (the one HDL
+  piece that doesn't have one yet).
+- Replace the heuristic resource/power estimator with a real synthesis
+  call (`yosys` is easiest to integrate without a Xilinx license).
+- AER/NoC routing for multi-core spike delivery.
+- Persist full traces (not just summaries) to `data/` for run comparison
+  in the GUI.

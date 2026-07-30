@@ -10,13 +10,29 @@
 // consistent with the Python golden model (backend/core/stdp.py), but
 // unlike lif_neuron.v and crossbar_core.v it has NOT been cross-checked
 // bit-for-bit against that golden model with a generated test-vector
-// testbench -- a serializing FSM like this has enough sequencing subtlety
-// (queue overflow behavior, multi-spike-per-cycle handling) that "reasoned
-// through by hand" is meaningfully weaker than "golden-model verified."
-// Treat this as a solid architectural starting point, not a component to
-// drop into real hardware without first writing crossbar_stdp_tb.v (not
-// included yet) and running it in CI. Everything else in this repo that
-// carries a "verified" claim actually earned it the way this hasn't.
+// testbench, and has never been run through an actual Verilog simulator.
+//
+// What HAS been verified (see tests/test_stdp_queue_mechanics.py): the
+// pending-update queue's pointer arithmetic -- no collisions, no
+// out-of-range access, correct enqueue/drop/drain conservation, including
+// when multiple synapses spike in the same clock cycle. This queue went
+// through two real, wrong "fixes" before landing correct (see the
+// QUEUE_DEPTH comment below for the full story) -- a useful reminder that
+// "I reasoned about it and it seems right" is not the same bar as
+// "I checked it against an independent model," even for something as
+// contained as pointer arithmetic.
+//
+// What has NOT been verified: the actual LTP/LTD weight-update math and
+// its cycle-by-cycle timing against backend/core/stdp.py's StdpCrossbar
+// (the two models don't even use the same update timing by design --
+// Python applies updates immediately/combinationally, this hardware
+// defers them through the queue -- so a real equivalence check needs a
+// purpose-built testbench, not just "run both and diff," and that
+// testbench doesn't exist yet).
+//
+// Treat this as a solid, partially-verified architectural design, not a
+// component to drop into real hardware without first writing
+// crossbar_stdp_tb.v and running it in CI.
 //
 // Design: on any pre- or post-synaptic spike, the firing indices are
 // latched into a small pending queue. A round-robin scanner then walks
@@ -79,18 +95,38 @@ module stdp_update #(
     // Pending-update queue: flattened (neuron, input, is_ltp) triples,
     // sized generously; a real design would size this from expected max
     // simultaneous spikes rather than the full N_NEURONS*N_INPUTS worst case.
+    //
+    // QUEUE_DEPTH must be a power of two. Uses the "waste one slot" circular
+    // buffer pattern: pointers are exactly log2(QUEUE_DEPTH) bits (6, for
+    // depth 64) and are used directly as array indices with no separate
+    // masking -- full is (tail+1==head), giving QUEUE_DEPTH-1 = 63 usable
+    // slots. An earlier version of this file used 7-bit pointers (the
+    // "extra disambiguation bit" pattern) but kept this pattern's full-check
+    // formula, mixing the two incompatible schemes: the full check never
+    // tripped until the pointers were 127 apart, letting the queue silently
+    // overrun its 64 physical slots and collide. Caught by writing a
+    // pointer-arithmetic verification in Python before trusting this file
+    // (see the audit log in README.md) -- not by simulating the RTL itself,
+    // which still hasn't been done. Fixed by switching to the simpler
+    // 6-bit-pointer pattern above, where the two schemes can't be mixed.
     localparam integer QUEUE_DEPTH = 64;
     reg [7:0]  q_neuron [0:QUEUE_DEPTH-1];
     reg [7:0]  q_input  [0:QUEUE_DEPTH-1];
     reg        q_is_ltp [0:QUEUE_DEPTH-1];
-    reg [6:0]  q_head, q_tail;
+    reg [5:0]  q_head, q_tail;
     wire       q_empty = (q_head == q_tail);
-    wire [6:0] q_next_tail = q_tail + 1'b1;
 
     integer i, n_i, in_i;
     reg [TIME_WIDTH-1:0] dt;
     reg [3:0] bucket;
     reg signed [WEIGHT_WIDTH:0] new_weight; // 1 extra bit for clamp headroom
+    reg [5:0] next_tail; // blocking scratch: tracks queue position WITHIN this
+                          // cycle, since multiple spikes can enqueue in the
+                          // same cycle and q_tail itself (non-blocking) only
+                          // updates at the next clock edge. Using q_tail
+                          // directly here was a second bug found during
+                          // audit: every simultaneous enqueue in one cycle
+                          // would have collided on the same array slot.
 
     always @(posedge clk) begin
         if (!rst_n) begin
@@ -108,14 +144,18 @@ module stdp_update #(
             // every post neuron. (Same causality convention as
             // backend/core/stdp.py's StdpCrossbar.update().) Silently drops
             // if the queue is full -- documented limitation, see note above.
+            // Uses the blocking `next_tail` scratch pointer (see its
+            // declaration) so multiple spikes enqueued within this same
+            // cycle land in distinct slots instead of colliding.
+            next_tail = q_tail;
             for (n_i = 0; n_i < N_NEURONS; n_i = n_i + 1) begin
                 if (post_spikes[n_i]) begin
                     for (in_i = 0; in_i < N_INPUTS; in_i = in_i + 1) begin
-                        if ((q_tail + 1'b1) != q_head) begin
-                            q_neuron[q_tail] <= n_i;
-                            q_input[q_tail]  <= in_i;
-                            q_is_ltp[q_tail] <= 1'b1;
-                            q_tail <= q_tail + 1'b1;
+                        if ((next_tail + 1'b1) != q_head) begin
+                            q_neuron[next_tail] <= n_i;
+                            q_input[next_tail]  <= in_i;
+                            q_is_ltp[next_tail] <= 1'b1;
+                            next_tail = next_tail + 1'b1;
                         end
                     end
                 end
@@ -123,15 +163,16 @@ module stdp_update #(
             for (in_i = 0; in_i < N_INPUTS; in_i = in_i + 1) begin
                 if (pre_spikes[in_i]) begin
                     for (n_i = 0; n_i < N_NEURONS; n_i = n_i + 1) begin
-                        if ((q_tail + 1'b1) != q_head) begin
-                            q_neuron[q_tail] <= n_i;
-                            q_input[q_tail]  <= in_i;
-                            q_is_ltp[q_tail] <= 1'b0;
-                            q_tail <= q_tail + 1'b1;
+                        if ((next_tail + 1'b1) != q_head) begin
+                            q_neuron[next_tail] <= n_i;
+                            q_input[next_tail]  <= in_i;
+                            q_is_ltp[next_tail] <= 1'b0;
+                            next_tail = next_tail + 1'b1;
                         end
                     end
                 end
             end
+            q_tail <= next_tail;
 
             // --- Drain phase: process one queued update per cycle (the
             // "single shared, time-multiplexed update block" from the PRD).

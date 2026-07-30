@@ -1,7 +1,7 @@
 """
 backend/api.py
 
-FastAPI backend for the neuromorphic core educational GUI. Exposes:
+FastAPI backend for AttoCore, an educational neuromorphic core simulator. Exposes:
 
   POST /api/simulate/float   -- floating-point LIF reference simulation
   POST /api/simulate/fixed   -- bit-exact fixed-point (hardware-matching) simulation
@@ -45,10 +45,10 @@ from backend.models.schemas import (
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-logger = logging.getLogger("neuromorphic-core")
+logger = logging.getLogger("attocore")
 
 app = FastAPI(
-    title="Neuromorphic Core API",
+    title="AttoCore API",
     description="Educational LIF neuron simulation + dynamic HDL generation",
     version="0.1.0",
 )

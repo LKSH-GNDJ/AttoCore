@@ -49,7 +49,7 @@ export default function App() {
   return (
     <>
       <header>
-        <h1>NEUROMORPHIC CORE</h1>
+        <h1>ATTOCORE</h1>
         <span>interactive LIF neuron simulator + HDL generator -- Phase 1</span>
       </header>
       <main>
