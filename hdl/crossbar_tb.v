@@ -31,6 +31,7 @@ module crossbar_tb;
     reg signed [WEIGHT_WIDTH-1:0] weight_wdata;
     wire [N_NEURONS-1:0] post_spikes;
     wire [N_NEURONS*WIDTH-1:0] v_mem_flat;
+    wire signed [WEIGHT_WIDTH-1:0] weight_rdata_unused;
 
     reg [WEIGHT_WIDTH-1:0] weight_mem [0:N_NEURONS*N_INPUTS-1];
     reg [N_INPUTS-1:0]     pre_mem    [0:N_CYCLES-1];
@@ -49,6 +50,9 @@ module crossbar_tb;
         .weight_waddr_neuron(weight_waddr_neuron),
         .weight_waddr_input(weight_waddr_input),
         .weight_wdata(weight_wdata),
+        .weight_raddr_neuron(8'd0),
+        .weight_raddr_input(8'd0),
+        .weight_rdata(weight_rdata_unused),
         .post_spikes(post_spikes),
         .v_mem_flat(v_mem_flat)
     );

@@ -58,33 +58,52 @@ module stdp_update #(
     input  wire [N_INPUTS-1:0]  pre_spikes,   // this cycle's pre-synaptic spikes
     input  wire [N_NEURONS-1:0] post_spikes,  // this cycle's post-synaptic spikes (from crossbar_core)
 
-    // Weight memory write port -- wire this to the same weight_we/addr/data
-    // inputs as crossbar_core.v's weight memory.
+    // Weight memory write port -- wire this to crossbar_core.v's
+    // weight_we/weight_waddr_neuron/weight_waddr_input/weight_wdata.
     output reg                        weight_we,
     output reg  [7:0]                 weight_waddr_neuron,
     output reg  [7:0]                 weight_waddr_input,
     output reg  signed [WEIGHT_WIDTH-1:0] weight_wdata,
 
-    // Current weight value at (weight_waddr_neuron, weight_waddr_input),
-    // read the cycle *before* a write so the engine can compute new = old + delta.
-    // Wire this to crossbar_core's weight memory read-out for that address.
+    // Weight memory read port -- wire to crossbar_core.v's combinational
+    // weight_raddr_neuron/weight_raddr_input/weight_rdata. Deliberately a
+    // SEPARATE address pair from the write port above, driven
+    // combinationally from the current queue head (see the `assign`
+    // statements below, placed after q_head/q_neuron/q_input are
+    // declared): an earlier version of this file reused the registered
+    // write-address output as the read address too, which meant
+    // weight_rdata reflected the PREVIOUS cycle's queue entry while
+    // weight_wdata got written to the NEW entry's address -- reading one
+    // synapse's weight and writing it to a different synapse. Found by
+    // tracing through the read/write timing before this was ever
+    // synthesized. See README's Audit log.
+    output wire [7:0]                 weight_raddr_neuron,
+    output wire [7:0]                 weight_raddr_input,
     input  wire signed [WEIGHT_WIDTH-1:0] weight_rdata
 );
 
     // LTP/LTD magnitude ROM, matching backend/core/stdp.py's
-    // build_stdp_lut(n_buckets=8, tau=4.0, a_plus=3, a_minus=3):
-    // round(3 * exp(-b/4)) for b in 0..7 = [3,2,2,1,1,1,1,0]
+    // build_stdp_lut(n_buckets=8, tau=4.0, a_plus=3, a_minus=3). Actual
+    // computed values (verified by running that function, not just
+    // eyeballing the exp() formula -- the first version of this table had
+    // bucket 7 wrong, off by one, caught the same way): round(3*exp(-b/4))
+    // for b in 0..7 = [3, 2, 2, 1, 1, 1, 1, 1]. Bucket index 15 is used
+    // internally as an "out of window" sentinel (see the drain-phase
+    // `bucket = ... : 4'd15` assignment) and must keep resolving to 0 via
+    // the default branch -- only literal bucket 7 needed correcting.
     function [3:0] ltp_lut(input [3:0] bucket);
         case (bucket)
             0: ltp_lut = 3; 1: ltp_lut = 2; 2: ltp_lut = 2; 3: ltp_lut = 1;
-            4: ltp_lut = 1; 5: ltp_lut = 1; 6: ltp_lut = 1; default: ltp_lut = 0;
+            4: ltp_lut = 1; 5: ltp_lut = 1; 6: ltp_lut = 1; 7: ltp_lut = 1;
+            default: ltp_lut = 0;
         endcase
     endfunction
 
     function [3:0] ltd_lut(input [3:0] bucket);
         case (bucket)
             0: ltd_lut = 3; 1: ltd_lut = 2; 2: ltd_lut = 2; 3: ltd_lut = 1;
-            4: ltd_lut = 1; 5: ltd_lut = 1; 6: ltd_lut = 1; default: ltd_lut = 0;
+            4: ltd_lut = 1; 5: ltd_lut = 1; 6: ltd_lut = 1; 7: ltd_lut = 1;
+            default: ltd_lut = 0;
         endcase
     endfunction
 
@@ -115,6 +134,15 @@ module stdp_update #(
     reg        q_is_ltp [0:QUEUE_DEPTH-1];
     reg [5:0]  q_head, q_tail;
     wire       q_empty = (q_head == q_tail);
+
+    // Combinational read address: always the current queue head. This
+    // value (and the resulting weight_rdata coming back from
+    // crossbar_core.v) is what the drain phase below uses to compute
+    // new_weight, guaranteeing the read and the eventual write refer to
+    // the exact same (neuron, input) pair -- see the port-declaration
+    // comment above for the bug this fixes.
+    assign weight_raddr_neuron = q_neuron[q_head];
+    assign weight_raddr_input  = q_input[q_head];
 
     integer i, n_i, in_i;
     reg [TIME_WIDTH-1:0] dt;

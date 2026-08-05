@@ -39,6 +39,20 @@ module crossbar_core #(
     input  wire [7:0]                weight_waddr_input,
     input  wire signed [WEIGHT_WIDTH-1:0] weight_wdata,
 
+    // Weight memory read port -- purely combinational, zero latency,
+    // address-independent of the write port above. Added so an external
+    // STDP engine (see stdp_update.v) can read the current weight at a
+    // given (neuron, input) pair and issue the updated value as a write
+    // in the SAME cycle, using the SAME address, without a one-cycle
+    // address/data mismatch. (An earlier design routed the "read" through
+    // the registered write-address port, which would have read one
+    // queue-entry's weight while writing another's -- caught by tracing
+    // through the timing before it was ever synthesized, not by a
+    // testbench. See README's Audit log.)
+    input  wire [7:0]                weight_raddr_neuron,
+    input  wire [7:0]                weight_raddr_input,
+    output wire signed [WEIGHT_WIDTH-1:0] weight_rdata,
+
     output wire [N_NEURONS-1:0]      post_spikes,
     output wire [N_NEURONS*WIDTH-1:0] v_mem_flat       // debug/visualization, packed per neuron
 );
@@ -53,6 +67,8 @@ module crossbar_core #(
     // raise N_INPUTS or WEIGHT_WIDTH beyond the GUI's current ranges.
 
     reg signed [WEIGHT_WIDTH-1:0] weights [0:N_NEURONS-1][0:N_INPUTS-1];
+
+    assign weight_rdata = weights[weight_raddr_neuron][weight_raddr_input];
 
     always @(posedge clk) begin
         if (weight_we) begin
