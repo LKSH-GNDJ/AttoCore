@@ -112,7 +112,7 @@ it. Full details in the Audit log below.
 | `backend/api.py` (incl. new crossbar/STDP/runs endpoints) | Written to standard FastAPI/Pydantic v2 patterns, endpoint *bodies* exercised directly (bypassing the decorator layer, which needs `fastapi` installed); **CI now boots the real server on every push** |
 | `frontend/index.html`, `frontend_react/*` | Written and reviewed; **CI now builds the React app on every push**; neither has been opened in a live browser against a running backend here |
 | `hdl/lif_neuron.v`, `crossbar_core.v` + testbenches | Golden-model verified at the arithmetic level (Python emulates the exact fixed-width Verilog semantics); **CI now actually simulates both with Icarus Verilog on every push** |
-| `hdl/stdp_update.v` + `crossbar_stdp_tb.v` | Golden-model verified as of Phase 3 (spike raster + final learned weight matrix checked against `python/crossbar_stdp_golden.py`'s cycle-accurate hardware-timing model) -- but like all HDL in this repo, **not yet run through an actual Verilog simulator** in this sandbox (no network to install one); CI now does on every push |
+| `hdl/stdp_update.v` + `crossbar_stdp_tb.v` | Golden-model verified as of Phase 3 (spike raster + final learned weight matrix checked against `python/crossbar_stdp_golden.py`'s cycle-accurate hardware-timing model) -- but like all HDL in this repo, **not yet run through an actual Verilog simulator** |
 
 ## Running it
 
