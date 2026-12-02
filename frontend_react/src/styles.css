@@ -1,0 +1,135 @@
+/* AttoSpike GUI theme.
+   A bench-instrument look: quiet grey-green paper, graphite ink, one petrol accent, and a red that is reserved for
+   spikes and failures. Colour is not used to decorate; where evidence matters it is carried by line style (see .chip).
+   The chart colours in src/components/*.jsx mirror these tokens; tests/test_gui_theme.py checks the contrast of the
+   tokens and that no retired colour is left behind. */
+:root {
+  --paper: #eff1ef;     /* page */
+  --raised: #f8f9f8;    /* control panels, boxes */
+  --sunk: #e4e8e5;      /* sidebar, code, table heads */
+  --line: #c6cdc8;
+  --line-soft: #dce1de;
+  --ink: #1c2528;
+  --muted: #566368;
+  --accent: #1f5a66;    /* petrol */
+  --accent-ink: #ffffff;
+  --accent-soft: #d9e6e8;
+  --signal: #b0332e;    /* spikes, errors, failed checks */
+  --ok: #2e7452;
+  --warn: #7d5510;
+  --radius: 3px;
+  --sans: "IBM Plex Sans", system-ui, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+html { color-scheme: light; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.45; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- shell: a rail on the left, the work on the right ---------- */
+.shell { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
+.side { display: flex; flex-direction: column; background: var(--sunk); border-right: 1px solid var(--line); padding: 20px 16px 24px; position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; }
+.work { min-width: 0; }
+
+header { padding: 0 0 18px 0; display: block; }
+header h1 { font-size: 19px; font-weight: 600; margin: 0; letter-spacing: 0; }
+header p { margin: 4px 0 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+
+/* The rail is the one distinctive element: it runs from the device up to the system, with a tick at each stage. */
+.side nav { margin: 0; display: block; position: relative; padding-left: 14px; }
+.side nav::before { content: ""; position: absolute; left: 3px; top: 8px; bottom: 8px; width: 1px; background: var(--line); }
+.group { margin-bottom: 14px; position: relative; }
+.group-name { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink); margin: 0 0 3px 0; position: relative; }
+.group-name::before { content: ""; position: absolute; left: -14px; top: 5px; width: 7px; height: 7px; background: var(--ink); }
+button.tab { display: block; width: 100%; margin: 0; padding: 5px 8px; text-align: left; background: transparent; color: var(--muted); border: 0; border-left: 2px solid transparent; border-radius: 0; font: inherit; font-size: 13.5px; font-weight: 400; cursor: pointer; }
+button.tab:hover { color: var(--ink); background: var(--line-soft); }
+button.tab.active { color: var(--ink); font-weight: 600; background: var(--raised); border-left-color: var(--accent); }
+
+.statusbar { padding: 8px 24px; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--raised); }
+.statusbar.err { color: var(--signal); }
+
+.about { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
+.about span { color: var(--ink); font-weight: 500; }
+.about a { color: var(--accent); text-decoration: none; overflow-wrap: anywhere; }
+.about a:hover { text-decoration: underline; }
+
+/* ---------- screens ---------- */
+main { display: grid; grid-template-columns: 300px 1fr; gap: 0; min-height: calc(100vh - 38px); }
+.panel { padding: 20px; border-right: 1px solid var(--line); background: var(--raised); overflow-y: auto; }
+.content { padding: 20px 24px; overflow-y: auto; min-width: 0; }
+
+label { display: block; font-size: 12.5px; color: var(--muted); margin-top: 14px; margin-bottom: 4px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+input[type=number], input[type=text], select, textarea { width: 100%; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 8px; font: inherit; font-family: var(--mono); font-size: 13px; }
+select { font-family: var(--sans); }
+.val { color: var(--ink); font-family: var(--mono); font-size: 12.5px; }
+
+button { margin-top: 18px; width: 100%; background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); border-radius: var(--radius); padding: 9px 10px; font: inherit; font-weight: 500; cursor: pointer; }
+button:hover { background: #184852; }
+button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+button.secondary:hover { background: var(--accent-soft); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* A box is a module with a title strip, not a floating card: flat, ruled, no shadow. */
+.card { background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 0 16px 16px; margin-bottom: 16px; }
+.card h2 { font-size: 14px; font-weight: 600; margin: 0 -16px 14px; padding: 9px 16px; color: var(--ink); background: var(--sunk); border-bottom: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; text-transform: none; letter-spacing: 0; }
+pre { background: var(--sunk); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.card h2:not(:first-child) { margin-top: 18px; border-top: 1px solid var(--line); border-radius: 0; }
+2px; overflow-x: auto; font-family: var(--mono); font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; }
+
+/* Metrics read as a data row: label above, figure below, ruled between, left-aligned. */
+.metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.metric { padding: 10px 12px; text-align: left; border-left: 1px solid var(--line-soft); display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.metric:first-child { border-left: 0; padding-left: 0; }
+.metric .n { font-family: var(--mono); font-size: 18px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+.metric .l { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+
+.status { font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+.status.err, .err { color: var(--signal); }
+.ok, .pass { color: var(--ok); }
+.fail { color: var(--signal); }
+.inline-error { min-height: 16px; font-size: 12.5px; color: var(--signal); margin-top: 6px; }
+
+/* Evidence level. Solid outline = a tool actually ran it (RTL simulation, synthesis, place-and-route).
+   Dashed outline = an estimate or a model (heuristic, device model, golden model). The line style carries the meaning. */
+.chip { display: inline-block; white-space: nowrap; margin-left: 8px; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; vertical-align: middle; color: var(--muted); border: 1px dashed var(--muted); background: transparent; }
+.chip-rtl-simulated, .chip-synthesised, .chip-place-and-route { color: var(--accent); border: 1px solid var(--accent); background: var(--accent-soft); }
+.chip-heuristic { color: var(--warn); border-color: var(--warn); }
+td .chip, th .chip { margin-left: 0; }
+.chip-golden-model, .chip-device-model { color: var(--muted); }
+
+.heatmap { display: grid; gap: 2px; margin: 8px 0; }
+.cell { height: 30px; display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 12px; border-radius: 2px; color: var(--ink); }
+.vtable { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
+.vtable th { font-weight: 600; background: var(--sunk); }
+.vtable th, .vtable td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line-soft); }
+.vtable td { font-variant-numeric: tabular-nums; }
+
+/* ---------- Flow home ---------- */
+.flow { padding: 24px; max-width: 1200px; margin: 0 auto; }
+.flow-title { font-size: 22px; font-weight: 600; margin: 0 0 6px 0; color: var(--ink); text-transform: none; letter-spacing: 0; }
+.flow-sub { color: var(--muted); font-size: 13.5px; margin: 0 0 20px 0; max-width: 70ch; }
+.pipeline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.step { background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; position: relative; }
+.step .num { position: absolute; top: 12px; right: 14px; font-family: var(--mono); font-size: 13px; color: var(--muted); font-weight: 500; }
+.step h3 { margin: 0 0 6px 0; font-size: 15px; font-weight: 600; }
+.step p { margin: 0 0 10px 0; font-size: 13px; color: var(--muted); min-height: 36px; }
+.step .live { font-size: 12.5px; color: var(--ink); margin-bottom: 6px; min-height: 16px; }
+.step button { margin-top: 6px; }
+
+@media (max-width: 900px) {
+  .shell { grid-template-columns: 1fr; }
+  .side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .side nav { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-left: 0; }
+  .side nav::before, .group-name::before { display: none; }
+  .group { margin-bottom: 6px; }
+  button.tab { width: auto; display: inline-block; }
+  main { grid-template-columns: 1fr; }
+  .panel { border-right: 0; border-bottom: 1px solid var(--line); }
+  .pipeline { grid-template-columns: 1fr; }
+  .metrics { grid-template-columns: repeat(2, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+.content > .card button, .content > button { width: auto; padding: 8px 16px; margin-right: 8px; }
