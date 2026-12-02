@@ -1,9 +1,0 @@
-<svg width="120" height="120" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AttoCore">
-  <rect width="120" height="120" rx="14" fill="#eff1ef"/>
-  <g transform="translate(10,10)">
-    <polygon points="50,0 100,50 50,100 0,50" fill="none" stroke="#1f5a66" stroke-width="6" stroke-linejoin="round"/>
-    <polyline points="6,50 30,50 38,22 46,78 54,38 62,62 70,50 94,50" fill="none" stroke="#b0332e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="6" cy="50" r="4.5" fill="#b0332e"/>
-    <circle cx="94" cy="50" r="4.5" fill="#b0332e"/>
-  </g>
-</svg>
