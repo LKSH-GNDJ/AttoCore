@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.pyc
+# MK36 (audit B11): these were found SHIPPED in the release zip. They are transient, not artefacts, and
+# nothing should be able to pick them up again.
+.pytest_cache/
+.ruff_cache/
+build/
+*.egg-info/
+.venv/
+venv/
+
+# Node
+frontend_react/node_modules/
+frontend_react/dist/
+
+# Env / secrets
+.env
+
+# Generated / ephemeral data
+data/*.db
+data/*.sqlite
+data/last_verify.json
+dist-release/
+release-notes.md
+logs/*.log
+reports/*.pdf
+temp_uploads/*
+
+!data/.gitkeep
+!logs/.gitkeep
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

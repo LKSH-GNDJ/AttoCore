@@ -13,5 +13,5 @@ if %errorlevel%==0 (
 ) else (
   echo npm not found: skipping GUI build ^(API only^).
 )
-echo AttoCore: http://localhost:8000
+echo AttoSpike: http://localhost:8000
 python -m uvicorn backend.api:app --host 127.0.0.1 --port 8000

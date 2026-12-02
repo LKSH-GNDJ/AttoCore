@@ -9,5 +9,5 @@ if command -v npm >/dev/null 2>&1; then
 else
   echo "npm not found: skipping GUI build (API only)."
 fi
-echo "AttoCore: http://localhost:8000"
-exec python3 -m uvicorn backend.api:app --host "${ATTOCORE_HOST:-127.0.0.1}" --port 8000
+echo "AttoSpike: http://localhost:8000"
+exec python3 -m uvicorn backend.api:app --host "${ATTOSPIKE_HOST:-127.0.0.1}" --port 8000

@@ -1,4 +1,4 @@
-# AttoCore MK79 + audit fixes + GUI restyle
+# AttoSpike MK79 + audit fixes + GUI restyle
 
 **What changed:** the look and layout of the GUI only. No backend, API or physics change; every screen keeps its controls,
 test ids and behaviour.
@@ -21,7 +21,7 @@ test ids and behaviour.
 
 ---
 
-# AttoCore MK79 + audit fixes (F1-F9) -- the MK78 audit, ported onto MK79
+# AttoSpike MK79 + audit fixes (F1-F9) -- the MK78 audit, ported onto MK79
 
 **Base:** the MK79 tree you sent. **Scope:** nine findings from a live audit of MK78, each reproduced before it was
 fixed and each with a test that can fail. MK79 did not contain any of them (its own audit found the five-minute
@@ -29,14 +29,14 @@ determinism test and marked it `slow`; the load-dependence below is a separate c
 
 | # | Found | Fix | Test |
 |---|---|---|---|
-| F1 | `tests/test_reproducibility.py` hard-coded `/scratch/tmp` (3 errors on any other machine); the audit-report cross-check silently passed when `/scratch/saved/...` was absent | `ATTOCORE_TEST_TMP` (default: system temp); the cross-check is its own test with a visible skip | `test_reproducibility.py`, `test_audit_status.py` |
+| F1 | `tests/test_reproducibility.py` hard-coded `/scratch/tmp` (3 errors on any other machine); the audit-report cross-check silently passed when `/scratch/saved/...` was absent | `ATTOSPIKE_TEST_TMP` (default: system temp); the cross-check is its own test with a visible skip | `test_reproducibility.py`, `test_audit_status.py` |
 | F2 | `test_determinism` failed under load: the 8 s sync budget turns a 200 into a 202 job body, so two identical calls could differ in shape. The budget was bound at import time | budget read at call time; the test pins it | `test_determinism.py` |
 | F3 | four test modules built and deleted the same `components.bundle.cjs`; `test_csv_export` failed under `pytest -n 4` | one locked build (`tests/_bundle.py`), removed once at session end | `-n 4` run: 22 passed |
 | F4 | the browser test expected 12 tabs (GUI has 14), a 4x4/8-lane synthesis step timing out, a stale "14/14 mutants" (now 23/23), a stale "NoC listed as not implemented" | counts derived from the source; the synthesis step uses a configuration that finishes | `tests/e2e/run_browser_e2e.py`: 52 checks, 0 failures |
 | F5 | the archive carried `build/lib` (a second copy of the backend), `*.egg-info`, `__pycache__` | `tools/make_archive.py` applies `.gitignore` plus a deny list | `test_archive_hygiene.py` |
 | F6 | `data/suite_status.json` quoted 613 collected; the suite has 707 | re-recorded from a run | `test_suite_record.py` |
 | F7 | `VERSION` MK78, `pyproject.toml` `0.10.0+mk2` | label written once, checked | `test_version_labels.py` |
-| **F8** | **the README's STDP resource and timing numbers (379/433/601 LUTs at 4x4, 41/56 MHz, 5036/7843 at 16x16, `snn_tile` 1107 cells / 39.4 MHz) were for the one-bit-flag engine that MK9/MK10 replaced and were never re-measured.** Measured now: 4x4 = 3142 / 5562 / 8607 LUTs at 1 / 2 / 4 lanes; 8x8 at 1 lane = 11915; 4x4 at 1 lane 31.3 MHz (3199 cells); `snn_tile` 4x4 25.2 MHz. 8x8 does not fit the HX8K | README and RELEASE_MANUAL corrected; `ATTOCORE_SYNTH_TIMEOUT_S` | `test_resource_claims.py` (slow: compares the README with Yosys) |
+| **F8** | **the README's STDP resource and timing numbers (379/433/601 LUTs at 4x4, 41/56 MHz, 5036/7843 at 16x16, `snn_tile` 1107 cells / 39.4 MHz) were for the one-bit-flag engine that MK9/MK10 replaced and were never re-measured.** Measured now: 4x4 = 3142 / 5562 / 8607 LUTs at 1 / 2 / 4 lanes; 8x8 at 1 lane = 11915; 4x4 at 1 lane 31.3 MHz (3199 cells); `snn_tile` 4x4 25.2 MHz. 8x8 does not fit the HX8K | README and RELEASE_MANUAL corrected; `ATTOSPIKE_SYNTH_TIMEOUT_S` | `test_resource_claims.py` (slow: compares the README with Yosys) |
 | **F9** | **"Run formal proofs" and "Run configuration sweep" failed in a real browser** with "body stream already read": `POST /api/jobs` answers 202 with `id`, the fetch helper treated every 202 as a hand-off and then read the body again. Every Python test passed | the helper returns the 202 body unless it carries a `job_id` | `test_client_jobs.py` (real client.js against a one-read fake `fetch`; the second test proves it fails on the old code) |
 
 **Not done / not verified:** 8x8 at 4 lanes was not synthesised to completion (did not finish in 10 minutes here);
@@ -44,7 +44,7 @@ place-and-route at 2 lanes timed out at 90 s; STDP at 8x8 and above was not plac
 
 ---
 
-# AttoCore MK79 — PRD R71: the reason the fast shard was never run whole (layer 77)
+# AttoSpike MK79 — PRD R71: the reason the fast shard was never run whole (layer 77)
 
 **Base:** the MK78 tree. **Label:** MK79. **Scope:** a live audit — the checks run, not described.
 
@@ -64,7 +64,7 @@ tests stay fast.
 | all 26 backend modules import | clean |
 | TODO / FIXME / stubs | none |
 | third-party imports vs `requirements.txt` | complete (two scanner hits were the repo's own golden models) |
-| environment variables | six `ATTOCORE_*`, all with defaults — none required |
+| environment variables | six `ATTOSPIKE_*`, all with defaults — none required |
 | **fast shard** | **551 passed, 27 skipped, 0 failed** across seven invocations |
 | slow shard | 9 of 66 run in this session, all green |
 
@@ -73,7 +73,7 @@ the remaining slow tests are 50–200 s each, so they do not fit. The record say
 
 ---
 
-# AttoCore MK78 — PRD R70: which releases carried it (layer 76)
+# AttoSpike MK78 — PRD R70: which releases carried it (layer 76)
 
 **Base:** the MK77 tree. **Label:** MK78. **Scope:** the incident, written down with evidence.
 
@@ -111,7 +111,7 @@ record says so in numbers and in words, which is the whole reason the record exi
 
 ---
 
-# AttoCore MK77 — PRD R69: a mutant was left in the shipped tree (layer 75)
+# AttoSpike MK77 — PRD R69: a mutant was left in the shipped tree (layer 75)
 
 **Base:** the MK76 tree. **Label:** MK77. **Scope:** what the fast shard found when run with the EDA tools on PATH.
 
@@ -150,7 +150,7 @@ measuring, and reported it as ordinary drift.
 
 ---
 
-# AttoCore MK76 — PRD R68: two more modules off the debt list (layer 74)
+# AttoSpike MK76 — PRD R68: two more modules off the debt list (layer 74)
 
 **Base:** the MK75 tree. **Label:** MK76. **Scope:** the mypy debt list — the last concrete engineering item in the
 project's own documents.
@@ -183,11 +183,11 @@ precisely, which is the only thing a type checker is for.
 
 ---
 
-# AttoCore MK75 — PRD R67: a shard that ran nothing is not green (layer 73)
+# AttoSpike MK75 — PRD R67: a shard that ran nothing is not green (layer 73)
 
 **Base:** the MK74 tree. **Label:** MK75. **Scope:** the last unrecorded shard, and the hole it exposed.
 
-**The gated shard now runs: 2 passed.** Without `ATTOCORE_SLOW=1` it reports:
+**The gated shard now runs: 2 passed.** Without `ATTOSPIKE_SLOW=1` it reports:
 
     2 skipped, 684 deselected, 1 warning in 3.80s
 
@@ -213,7 +213,7 @@ been sound throughout; the reporting of it kept finding new ways to be wrong.
 
 ---
 
-# AttoCore MK74 — PRD R66: the slow shard, complete (layer 72)
+# AttoSpike MK74 — PRD R66: the slow shard, complete (layer 72)
 
 **Base:** the MK73 tree. **Label:** MK74. **Scope:** the 27 slow tests MK73 left unrun.
 
@@ -242,7 +242,7 @@ now covers via `test_python_mutants.py`. Beyond that: a measured C-V/I-V table, 
 
 ---
 
-# AttoCore MK73 — PRD R65: two mutants that had stopped testing anything (layer 71)
+# AttoSpike MK73 — PRD R65: two mutants that had stopped testing anything (layer 71)
 
 **Base:** the MK72 tree. **Label:** MK73. **Scope:** the gated mutation shard, run for the first time in many
 releases.
@@ -271,7 +271,7 @@ which is the difference between a suite that decays silently and one that compla
 
 ---
 
-# AttoCore MK72 — PRD R64: a partial run, recorded as partial (layer 70)
+# AttoSpike MK72 — PRD R64: a partial run, recorded as partial (layer 70)
 
 **Base:** the MK71 tree. **Label:** MK72. **Scope:** MK71's visible gap — the slow shard that was never run.
 
@@ -302,7 +302,7 @@ partial shard must show both numbers and be called out in words.
 
 ---
 
-# AttoCore MK71 — PRD R63: the suite records its own run (layer 69)
+# AttoSpike MK71 — PRD R63: the suite records its own run (layer 69)
 
 **Base:** the MK70 tree. **Label:** MK71. **Scope:** the structural cause of MK70.
 
@@ -339,7 +339,7 @@ saying that the first version of the tool let me do it.
 
 ---
 
-# AttoCore MK70 — PRD R62: a regression of mine, and the guard that caught it (layer 68)
+# AttoSpike MK70 — PRD R62: a regression of mine, and the guard that caught it (layer 68)
 
 **Base:** the MK69 tree. **Label:** MK70. **Scope:** what running the whole fast shard for the first time since
 MK54 turned up.
@@ -372,7 +372,7 @@ you have run something else is not a check.** Nested contracts now apply only wh
 
 ---
 
-# AttoCore MK69 — PRD R61: the expensive guard, made cheap (layer 67)
+# AttoSpike MK69 — PRD R61: the expensive guard, made cheap (layer 67)
 
 **Base:** the MK68 tree. **Label:** MK69. **Scope:** the 200 s guard MK68 flagged.
 
@@ -399,7 +399,7 @@ longer flagged as expensive).
 
 ---
 
-# AttoCore MK68 — PRD R60: what a guard costs to validate (layer 66)
+# AttoSpike MK68 — PRD R60: what a guard costs to validate (layer 66)
 
 **Base:** the MK67 tree. **Label:** MK68. **Scope:** the general form of MK67's finding.
 
@@ -430,7 +430,7 @@ two tests that a guard with no recorded cost fails and that every over-threshold
 
 ---
 
-# AttoCore MK67 — PRD R59: the last unproved guard (layer 65)
+# AttoSpike MK67 — PRD R59: the last unproved guard (layer 65)
 
 **Base:** the MK66 tree. **Label:** MK67. **Scope:** the one item MK66's inventory was honest enough to list —
 `test_determinism.py`, the only guard with no negative control.
@@ -456,7 +456,7 @@ breaking is a check nobody has validated.
 
 ---
 
-# AttoCore MK66 — PRD R58: the machinery, inventoried (layer 64)
+# AttoSpike MK66 — PRD R58: the machinery, inventoried (layer 64)
 
 **Base:** the MK65 tree. **Label:** MK66. **Scope:** the thing that has been the source of the last five defects.
 
@@ -481,7 +481,7 @@ test that the data and the document's "unproved" list are the same set. Two plac
 
 ---
 
-# AttoCore MK65 — PRD R57: the export buttons, end to end (layer 63)
+# AttoSpike MK65 — PRD R57: the export buttons, end to end (layer 63)
 
 **Base:** the MK64 tree. **Label:** MK65. **Scope:** the other half of the export path — the `download` helper
 behind all three buttons.
@@ -509,7 +509,7 @@ behaviour is observable.
 
 ---
 
-# AttoCore MK64 — PRD R56: the CSV the export buttons write (layer 62)
+# AttoSpike MK64 — PRD R56: the CSV the export buttons write (layer 62)
 
 **Base:** the MK63 tree. **Label:** MK64. **Scope:** the three export buttons — the last user-facing actions never
 executed.
@@ -539,7 +539,7 @@ the helper exported from the test entry point so it is reachable at all.
 
 ---
 
-# AttoCore MK63 — PRD R55: the references, checked (layer 61)
+# AttoSpike MK63 — PRD R55: the references, checked (layer 61)
 
 **Base:** the MK62 tree. **Label:** MK63. **Scope:** the pointer rather than the number.
 
@@ -565,7 +565,7 @@ pass by matching nothing.
 
 ---
 
-# AttoCore MK62 — PRD R54: the documentation, mapped (layer 60)
+# AttoSpike MK62 — PRD R54: the documentation, mapped (layer 60)
 
 **Base:** the MK61 tree. **Label:** MK62. **Scope:** the thing that had grown without a plan — thirty-four
 documents in `docs/` and no index.
@@ -590,7 +590,7 @@ thirty preambles, so the index reads as one argument instead of thirty.
 
 ---
 
-# AttoCore MK61 — PRD R53: every tab against a failing backend (layer 59)
+# AttoSpike MK61 — PRD R53: every tab against a failing backend (layer 59)
 
 **Base:** the MK60 tree. **Label:** MK61. **Scope:** the GUI's error paths, which had never been executed once.
 
@@ -621,7 +621,7 @@ rather than assumed, and that the next refactor cannot quietly break it.
 
 ---
 
-# AttoCore MK60 — PRD R52: the API's response shapes (layer 58)
+# AttoSpike MK60 — PRD R52: the API's response shapes (layer 58)
 
 **Base:** the MK59 tree. **Label:** MK60. **Scope:** the one contract the project has never written down.
 
@@ -648,7 +648,7 @@ is now **M22** in the mutant suite, so the guard stays proven.
 
 ---
 
-# AttoCore MK59 — PRD R51: the NoC's depth range (layer 57)
+# AttoSpike MK59 — PRD R51: the NoC's depth range (layer 57)
 
 **Base:** the MK58 tree. **Label:** MK59. **Scope:** the next unvisited range the coverage report pointed at —
 `Noc.depth` exercised over 2 … 4 against a declared 2 … 15.
@@ -671,7 +671,7 @@ pulling on the calibration thread, that is the shape of what remains without a m
 
 ---
 
-# AttoCore MK58 — PRD R50: out-of-range values, and a clean result (layer 56)
+# AttoSpike MK58 — PRD R50: out-of-range values, and a clean result (layer 56)
 
 **Base:** the MK57 tree. **Label:** MK58. **Scope:** the three parameters MK57's report showed being visited
 outside their declared range.
@@ -698,7 +698,7 @@ in a table and moving on — would leave a reader unable to tell a limit test fr
 
 ---
 
-# AttoCore MK57 — PRD R49: which ranges the tests actually visit (layer 55)
+# AttoSpike MK57 — PRD R49: which ranges the tests actually visit (layer 55)
 
 **Base:** the MK56 tree. **Label:** MK57. **Scope:** the general form of MK56's lesson.
 
@@ -732,7 +732,7 @@ a gate would push people to vary parameters for the test's sake rather than the 
 
 ---
 
-# AttoCore MK56 — PRD R48: the oxide range, and why nobody looked (layer 54)
+# AttoSpike MK56 — PRD R48: the oxide range, and why nobody looked (layer 54)
 
 **Base:** the MK55 tree. **Label:** MK56. **Scope:** the reason MK55's crash survived fifty releases.
 
@@ -765,7 +765,7 @@ widen it deliberately.
 
 ---
 
-# AttoCore MK55 — PRD R47: the advice, tested (layer 53)
+# AttoSpike MK55 — PRD R47: the advice, tested (layer 53)
 
 **Base:** the MK54 tree. **Label:** MK55. **Scope:** the recommendation the last two releases both made —
 *"fit a C-V table together with the I-V one"* — which had been stated and never tested.
@@ -799,7 +799,7 @@ refusal is real.
 
 ---
 
-# AttoCore MK54 — PRD R46: what the table determines (layer 52)
+# AttoSpike MK54 — PRD R46: what the table determines (layer 52)
 
 **Base:** the MK53 tree. **Label:** MK54. **Scope:** the follow-on to MK53's finding.
 
@@ -836,7 +836,7 @@ the band's signs were labelled by effect rather than by direction, so "low"/"hig
 
 ---
 
-# AttoCore MK53 — PRD R45: how good must the table be? (layer 51)
+# AttoSpike MK53 — PRD R45: how good must the table be? (layer 51)
 
 **Base:** the MK52 tree. **Label:** MK53. **Scope:** the question under the blocker.
 
@@ -873,7 +873,7 @@ generated by the model that fits it.
 
 ---
 
-# AttoCore MK52 — PRD R44: the journey the product exists for, executed (layer 50)
+# AttoSpike MK52 — PRD R44: the journey the product exists for, executed (layer 50)
 
 **Base:** the MK51 tree. **Label:** MK52. **Scope:** the one user journey never executed.
 
@@ -905,7 +905,7 @@ physics still needs a real measurement.
 
 ---
 
-# AttoCore MK51 — PRD R43: the client and the API, checked against each other (layer 49)
+# AttoSpike MK51 — PRD R43: the client and the API, checked against each other (layer 49)
 
 **Base:** the MK50 tree. **Label:** MK51. **Scope:** the drift direction nobody had checked.
 
@@ -930,7 +930,7 @@ saying plainly after nine releases that each found something.
 
 ---
 
-# AttoCore MK50 — PRD R42: the file a user's spreadsheet actually produces (layer 48)
+# AttoSpike MK50 — PRD R42: the file a user's spreadsheet actually produces (layer 48)
 
 **Base:** the MK49 tree. **Label:** MK50. **Scope:** the one input this project is waiting for — a measured
 C-V or I-V table — and specifically what happens when a user pastes one.
@@ -959,7 +959,7 @@ why the rejection messages are now asserted rather than merely present.
 
 ---
 
-# AttoCore MK49 — PRD R41: the mutants reach the API, and three holes close (layer 47)
+# AttoSpike MK49 — PRD R41: the mutants reach the API, and three holes close (layer 47)
 
 **Base:** the MK48 tree. **Label:** MK49. **Scope:** the harness from MK48 pointed at the surfaces it had not
 touched — the schema bounds, the API's error mapping, the benchmark's seeding, the calibration fitters.
@@ -991,7 +991,7 @@ excused — they were the finding.
 
 ---
 
-# AttoCore MK48 — PRD R40: the Python tests, tested (layer 46)
+# AttoSpike MK48 — PRD R40: the Python tests, tested (layer 46)
 
 **Base:** the MK47 tree. **Label:** MK48. **Scope:** the thing every layer of this project has relied on and
 never checked — the Python test suite itself.
@@ -1026,7 +1026,7 @@ executed at all (MK38).
 
 ---
 
-# AttoCore MK47 — PRD R39: the type-checking debt, shrunk (layer 45)
+# AttoSpike MK47 — PRD R39: the type-checking debt, shrunk (layer 45)
 
 **Base:** the MK46 tree. **Label:** MK47. **Scope:** item 7 of my list — the ten modules mypy is told to skip.
 
@@ -1054,7 +1054,7 @@ red goes away would produce a clean mypy and a less honest file, so `aer` stays 
 
 ---
 
-# AttoCore MK46 — PRD R38: the RTL edges, and a correction to my own list (layer 44)
+# AttoSpike MK46 — PRD R38: the RTL edges, and a correction to my own list (layer 44)
 
 **Base:** the MK45 tree. **Label:** MK46. **Scope:** item 5 of my "lacking areas" list.
 
@@ -1084,7 +1084,7 @@ are guarded but not re-timed, and the document says so rather than extrapolating
 
 ---
 
-# AttoCore MK45 — PRD R37: deadlock freedom, proved (layer 43)
+# AttoSpike MK45 — PRD R37: deadlock freedom, proved (layer 43)
 
 **Base:** the MK44 tree. **Label:** MK45. **Scope:** item 4 of my "lacking areas" list — *"deadlock freedom is
 observed, not proved"*, which was the weakest sentence in the project's own documentation.
@@ -1121,7 +1121,7 @@ now point at the proof.
 
 ---
 
-# AttoCore MK44 — PRD R36: the whole power budget (layer 42)
+# AttoSpike MK44 — PRD R36: the whole power budget (layer 42)
 
 **Base:** the MK43 tree. **Label:** MK44. **Scope:** item 3 of my own "lacking areas" list — *"no static,
 clock-tree or I/O power, and memory arrays are not counted"*.
@@ -1153,7 +1153,7 @@ release, and now corrected; and the Power tab renders the breakdown with its sha
 
 ---
 
-# AttoCore MK43 — PRD R35: temperature, and the two bugs behind the knob (layer 41)
+# AttoSpike MK43 — PRD R35: temperature, and the two bugs behind the knob (layer 41)
 
 **Base:** the MK42 tree. **Label:** MK43. **Scope:** the first item of my own "lacking areas" list that could be
 closed without a measured table — the device models' physics gaps, starting with the one already claimed.
@@ -1193,7 +1193,7 @@ magnitude **for this definition**, and the doc says which definition is in use.
 
 ---
 
-# AttoCore MK42 — PRD R34: the guided path, brought up to date (layer 40)
+# AttoSpike MK42 — PRD R34: the guided path, brought up to date (layer 40)
 
 **Base:** the MK41 tree. **Label:** MK42. **Scope:** `docs/TOUR.md`, written at MK29 and unchanged since — twelve
 releases, during which the product gained an install path, a job hand-off and a calibration workflow.
@@ -1204,7 +1204,7 @@ the product most needs them to be able to do.
 
 **Three steps added:**
 
-* **Step 0 — get it running.** `pip install .`, `attocore --help`, `uvicorn backend.api:app`. And the failure to
+* **Step 0 — get it running.** `pip install .`, `attospike --help`, `uvicorn backend.api:app`. And the failure to
   watch for: until MK33 the console script was never shipped, so anyone who installed the product rather than
   running from the tree got `ModuleNotFoundError`. A setup step that does not name its known failure mode is
   just a list of commands.
@@ -1223,7 +1223,7 @@ step for every tab — the tour is a path, not a manual.
 
 ---
 
-# AttoCore MK41 — PRD R33: the documents checked against the tree (layer 39)
+# AttoSpike MK41 — PRD R33: the documents checked against the tree (layer 39)
 
 **Base:** the MK40 tree. **Label:** MK41. **Scope:** the documents themselves, which is the one thing this
 project has added to for seventeen releases without ever re-reading as a whole.
@@ -1255,7 +1255,7 @@ product gained rather than inferring it from a changelog.
 
 ---
 
-# AttoCore MK40 — PRD R32: type checking, and the two bugs it found (layer 38)
+# AttoSpike MK40 — PRD R32: type checking, and the two bugs it found (layer 38)
 
 **Base:** the MK39 tree. **Label:** MK40. **Scope:** the second half of audit G8, which MK38 left open.
 
@@ -1284,7 +1284,7 @@ two options.
 
 ---
 
-# AttoCore MK39 — PRD R31: the last two blocking endpoints (layer 37)
+# AttoSpike MK39 — PRD R31: the last two blocking endpoints (layer 37)
 
 **Base:** the MK38 tree. **Label:** MK39. **Scope:** audit **G4**, the last finding that was still a live defect.
 
@@ -1293,7 +1293,7 @@ connection. Both already had jobs, so the GUI was fine and every other caller wa
 "anything longer than a few seconds is a job" was satisfied in the one place nobody was looking.
 
 **Built: sync-or-hand-off.** `_run_or_hand_off(op, payload)` submits the work as a job and waits at most
-`ATTOCORE_SYNC_BUDGET_S` (8 s). Quick work returns **200 with the result**; slow work returns **202 with a job
+`ATTOSPIKE_SYNC_BUDGET_S` (8 s). Quick work returns **200 with the result**; slow work returns **202 with a job
 id and a poll URL**. Measured: `synth` with P&R finishes in 6.3 s and returns the result; `verify/sweep`
 answers in **8.1 s with a job id** instead of blocking for 108.
 
@@ -1313,7 +1313,7 @@ sizes the GUI uses), and closing G8's mypy half, which stays stated as open.
 
 ---
 
-# AttoCore MK38 — PRD R30: a coverage baseline, honestly scoped (layer 36)
+# AttoSpike MK38 — PRD R30: a coverage baseline, honestly scoped (layer 36)
 
 **Base:** the MK37 tree. **Label:** MK38. **Scope:** audit G8 — "no lint, type or coverage job" — which MK37
 listed as partly closed and this release moves on without pretending it is finished.
@@ -1343,7 +1343,7 @@ measurement of one shard rather than a shaky total.
 
 ---
 
-# AttoCore MK37 — PRD R29: the audit's status, kept current (layer 35)
+# AttoSpike MK37 — PRD R29: the audit's status, kept current (layer 35)
 
 **Base:** the MK36 tree. **Label:** MK37. **Scope:** the audit's ten **gaps** (G1–G10), which MK36 left and which
 had decayed further than the bugs ever did.
@@ -1377,9 +1377,9 @@ documentation, and they are now stated rather than implied.
 
 ---
 
-# AttoCore MK36 — PRD R28: the founding audit, kept closed (layer 34)
+# AttoSpike MK36 — PRD R28: the founding audit, kept closed (layer 34)
 
-**Base:** the MK35 tree. **Label:** MK36. **Scope:** `AttoCore_Audit_Report.md` — B1–B12, fixed in MK2 and never
+**Base:** the MK35 tree. **Label:** MK36. **Scope:** `AttoSpike_Audit_Report.md` — B1–B12, fixed in MK2 and never
 mentioned by a test since. `grep -rl "B1\b" tests/` returned nothing for all twelve: the fixes were real and
 then forgotten by name, so a regression would have been invisible.
 
@@ -1410,7 +1410,7 @@ layers), and pinning the B10 and B7 checks behaviourally, which needs a testbenc
 
 ---
 
-# AttoCore MK35 — PRD R27: determinism, checked (layer 33)
+# AttoSpike MK35 — PRD R27: determinism, checked (layer 33)
 
 **Base:** the MK34 tree. **Label:** MK35. **Scope:** *"same seed, same numbers, in every module"*, asserted in
 the PRD and never checked in twenty-five releases.
@@ -1436,7 +1436,7 @@ determinism across Python versions (3.11 is not installed here).
 
 ---
 
-# AttoCore MK34 — PRD R26: the cost budget, measured (layer 32)
+# AttoSpike MK34 — PRD R26: the cost budget, measured (layer 32)
 
 **Base:** the MK33 tree. **Label:** MK34. **Scope:** the non-functional requirement *"interactive endpoints
 under a few seconds; anything longer is a job"*, which had never been measured once.
@@ -1474,12 +1474,12 @@ one request), and a latency histogram — one number per route is enough to catc
 
 ---
 
-# AttoCore MK33 — PRD R25: the install path, and the command that never worked (layer 31)
+# AttoSpike MK33 — PRD R25: the install path, and the command that never worked (layer 31)
 
-**Base:** the MK32 tree. **Label:** MK33. **Scope:** the one path never executed — `pip install .`, `attocore`,
+**Base:** the MK32 tree. **Label:** MK33. **Scope:** the one path never executed — `pip install .`, `attospike`,
 a real server on a socket.
 
-**What it found in the first minute:** the documented `attocore` command had **never worked on an install**.
+**What it found in the first minute:** the documented `attospike` command had **never worked on an install**.
 `pyproject.toml` declared `packages = ["backend", …]` but not `py-modules`, so `cli.py` — a root module — was
 never shipped. `pip install .` produced a console script that died with `ModuleNotFoundError: No module named
 'cli'`.
@@ -1488,7 +1488,7 @@ never shipped. `pip install .` produced a console script that died with `ModuleN
 is sitting in the working directory. The install path was the one thing the project never walked, and it is the
 first thing a new user does.
 
-**Fixed:** `py-modules = ["cli"]`. `attocore --help`, `attocore simulate` and `attocore hdl` now work from an
+**Fixed:** `py-modules = ["cli"]`. `attospike --help`, `attospike simulate` and `attospike hdl` now work from an
 installed package, and a real `uvicorn` server serves the GUI over a socket, accepts a POST, and rejects an
 unknown field with 422 over the wire.
 
@@ -1506,7 +1506,7 @@ Docker image, and the GUI in a real browser (still none available).
 
 ---
 
-# AttoCore MK32 — PRD R24: every tab's primary action executed (layer 30)
+# AttoSpike MK32 — PRD R24: every tab's primary action executed (layer 30)
 
 **Base:** the MK31 tree. **Label:** MK32. **Scope:** MK31 mounted every tab but clicked none. A tab's content
 appears after the click, which is exactly where the MK31 crash lived.
@@ -1539,7 +1539,7 @@ newest; doing it for all ten means ten bespoke assertions that will drift with t
 
 ---
 
-# AttoCore MK31 — PRD R23: every tab executed, and the crash that found (layer 29)
+# AttoSpike MK31 — PRD R23: every tab executed, and the crash that found (layer 29)
 
 **Base:** the MK30 tree. **Label:** MK31. **Scope:** R22 mounted two screens of fifteen. The other twelve had
 been through up to eight releases of API changes and had never been run.
@@ -1575,7 +1575,7 @@ paths — mounting covers the class of bug that was actually there, and each cli
 
 ---
 
-# AttoCore MK30 — PRD R22: the screens are executed (layer 28)
+# AttoSpike MK30 — PRD R22: the screens are executed (layer 28)
 
 **Base:** the MK29 tree. **Label:** MK30. **Scope:** the verification gap I have named in every report since
 MK2 — *"Playwright/Chromium cannot run here, so new screens are exercised against the live API instead."*
@@ -1610,7 +1610,7 @@ the risk was, and the harness takes a new component in one line.
 
 ---
 
-# AttoCore MK29 — PRD R21: the guided tour, with checked numbers (layer 27)
+# AttoSpike MK29 — PRD R21: the guided tour, with checked numbers (layer 27)
 
 **Base:** the MK28 tree. **Label:** MK29. **Scope:** the one PRD user with no dedicated artifact. The device
 engineer has the knob maps, the digital designer has the verification screens, the reviewer has the labelled
@@ -1633,7 +1633,7 @@ requires ≥ 2 with the reason in the schema, and the GUI slider starts at 2.
 
 **Six tests:** ten steps present; every number matches the build; the numbers carry tolerances; at least four
 steps say what would make them wrong; the README links the tour; and the honesty step ("no measured device
-ships with AttoCore") is present.
+ships with AttoSpike") is present.
 
 **Deliberately not done:** a GUI "Start here" button (the Flow tab already links the screens, and a second
 entry point would need its own maintenance), screenshots in the tour (they go stale faster than numbers and no
@@ -1641,7 +1641,7 @@ test can check them), and per-step timing estimates, which would be guesses.
 
 ---
 
-# AttoCore MK28 — PRD R20: the test that never finished (layer 26)
+# AttoSpike MK28 — PRD R20: the test that never finished (layer 26)
 
 **Base:** the MK27 tree. **Label:** MK28. **Scope:** one sentence I have written in twelve consecutive release
 reports — *"the 32×32 lane sweep is beyond the tool ceiling on this pod, unchanged by this release"*.
@@ -1676,7 +1676,7 @@ minimum for a sweep), and merging the ten tests back into one now that they are 
 
 ---
 
-# AttoCore MK27 — PRD R19: the suite is sharded in the repo (layer 25)
+# AttoSpike MK27 — PRD R19: the suite is sharded in the repo (layer 25)
 
 **Base:** the MK26 tree. **Label:** MK27. **Scope:** the gap MK26 named — the suite no longer fits one command
 and the split lived in my shell history, not in the repository.
@@ -1687,7 +1687,7 @@ placement"` plus a hand-typed list of files to ignore. That is not reproducible,
 
 **Built:**
 * **Markers in `pyproject.toml`** — `slow` (real numerical work or a tool run) and `gated` (only when
-  `ATTOCORE_SLOW=1`), with the reasoning written next to them.
+  `ATTOSPIKE_SLOW=1`), with the reasoning written next to them.
 * **`tools/suite.sh`** — runs the shards in order, `set -e`, so the first failure stops it.
 * **CI runs the shards separately**, so a failure is attributed to one instead of to "the suite".
 * **`tests/test_suite_shards.py`** — proves the partition: fast + slow + gated = the whole suite, `gated` is a
@@ -1715,7 +1715,7 @@ which still exceeds a single tool call on this box and is covered by the slow sh
 
 ---
 
-# AttoCore MK26 — PRD R18: every number reachable from a screen (layer 24)
+# AttoSpike MK26 — PRD R18: every number reachable from a screen (layer 24)
 
 **Base:** the MK25 tree. **Label:** MK26. **Scope:** a product defect no test had caught — the API had grown
 by fourteen routes and the GUI had not moved.
@@ -1752,7 +1752,7 @@ Benchmark tab rather than with the device work.
 
 ---
 
-# AttoCore MK25 — PRD R17: cross-model consistency (layer 23)
+# AttoSpike MK25 — PRD R17: cross-model consistency (layer 23)
 
 **Base:** the MK24 tree. **Label:** MK25. **Scope:** the item R16 named and skipped — whether the three device
 models agree where they describe the same device.
@@ -1787,7 +1787,7 @@ by the seed sweep), and calibration.
 
 ---
 
-# AttoCore MK24 — PRD R16: gate-voltage drive (layer 22)
+# AttoSpike MK24 — PRD R16: gate-voltage drive (layer 22)
 
 **Base:** the MK23 tree. **Label:** MK24. **Scope:** the interface limitation MK23 measured — under
 surface-potential drive, doping and oxide thickness are inert at the default bias.
@@ -1826,7 +1826,7 @@ MOSFET's own Vt, and calibration.
 
 ---
 
-# AttoCore MK23 — PRD R15 completed: which knobs are live (layer 21)
+# AttoSpike MK23 — PRD R15 completed: which knobs are live (layer 21)
 
 **Base:** the MK22 tree. **Label:** MK23. **Scope:** the PRD's first user asks about *"Na, tox **or** the trap
 density"*. MK22 wired the third and left the other two silent. This finishes the sentence.
@@ -1860,7 +1860,7 @@ tox a weight knob and change every MK5 number), a trap-density gradient across t
 
 ---
 
-# AttoCore MK22 — PRD R15: device-derived weights, end to end (layer 20)
+# AttoSpike MK22 — PRD R15: device-derived weights, end to end (layer 20)
 
 **Base:** the MK21 tree. **Label:** MK22. **Scope:** the promise in the PRD's opening paragraph — that the
 device stack's conductance *becomes* the crossbar's weights, and accuracy is measured against the parameters
@@ -1912,7 +1912,7 @@ surface potential, and that path already exists — wiring it to accuracy is the
 
 ---
 
-# AttoCore MK21 — PRD R12 and R8, machine-checked (layer 19)
+# AttoSpike MK21 — PRD R12 and R8, machine-checked (layer 19)
 
 **Base:** the MK20 tree. **Label:** MK21. **Scope:** the two remaining PRD claims that were true when last
 checked by hand and enforced by nothing — R12's *"every testbench vector must be regenerable"* and R8's
@@ -1948,7 +1948,7 @@ tests.
 
 ---
 
-# AttoCore MK20 — PRD R9, machine-checked (layer 18)
+# AttoSpike MK20 — PRD R9, machine-checked (layer 18)
 
 **Base:** the MK19 tree. **Label:** MK20. **Scope:** R9's second half — *"every testbench must be shown to be
 capable of failing (mutation)"*. The first half (golden-model matching over a seed sweep) was true and
@@ -1969,7 +1969,7 @@ is the whole point of mutation testing and the reason the project has 19 mutants
 
 **Enforced** — `tests/test_rtl_conformance.py` (10 tests): every module has at least one mutant; every
 mutant targets a file that exists and names a testbench that exists; mutant names are distinct; no mutant is
-a no-op; the full run catches them all (gated behind `ATTOCORE_SLOW=1`); and every module is reachable by a
+a no-op; the full run catches them all (gated behind `ATTOSPIKE_SLOW=1`); and every module is reachable by a
 testbench **directly or through the module that instantiates it**.
 
 That last clause is a finding in itself: `chip_router.v` is never named by a testbench — it is instantiated by
@@ -1983,12 +1983,12 @@ and a test fails when the file is stale. The README's prose table remains hand-w
 but the authoritative list no longer can.
 
 **Deliberately not done:** generating the README's own table (it carries prose that a generator would flatten),
-a CI job to run `ATTOCORE_SLOW=1`, and mutants for the device-model modules — mutation is a digital-RTL
+a CI job to run `ATTOSPIKE_SLOW=1`, and mutants for the device-model modules — mutation is a digital-RTL
 technique, and the models are checked against closed-form limits instead.
 
 ---
 
-# AttoCore MK19 — the PRD's own promises, machine-checked (layer 17)
+# AttoSpike MK19 — the PRD's own promises, machine-checked (layer 17)
 
 **Base:** the MK18 tree. **Label:** MK19. **Scope:** PRD R10 and §7 — the two requirements the project has
 been *asserting* rather than testing: that every number carries a verification level, and that every
@@ -2033,7 +2033,7 @@ hand-written and can drift the same way), a CI job to run the clean-venv check, 
 
 ---
 
-# AttoCore MK18 — PRD R14: the joint calibration (layer 16)
+# AttoSpike MK18 — PRD R14: the joint calibration (layer 16)
 
 **Base:** the MK17 tree. **Label:** MK18. **Scope:** `docs/PRD.md` R14, the requirement the PRD's own R11
 left open — *"fit a measured C-V **or** I-V table"* is either, and either leaves something unidentified.
@@ -2074,9 +2074,9 @@ noise-weighted joint fitting, and the calibration itself, which needs measured d
 
 ---
 
-# AttoCore MK17 — the MK16 review, fixed (layer 15)
+# AttoSpike MK17 — the MK16 review, fixed (layer 15)
 
-**Base:** the MK16 tree. **Label:** MK17. **Scope:** every finding in `AttoCore_Review_MK16.md`. Each fix has
+**Base:** the MK16 tree. **Label:** MK17. **Scope:** every finding in `AttoSpike_Review_MK16.md`. Each fix has
 a test in `tests/test_review_fixes.py` that was written against the **unfixed** tree and observed to fail
 (10 of the 11 failed; the eleventh proved vacuous and was rewritten).
 
@@ -2091,7 +2091,7 @@ depth is now reported by `/api/jobs/ops`), and `_trim()` runs when a job *finish
 submitted. Before: 120 submissions kept 120 records, and a drained queue stayed resident until the next
 submission.
 
-**F3 (MEDIUM) — jobs have a deadline.** `JOB_TIMEOUT_S` (default 900, `ATTOCORE_JOB_TIMEOUT_S` to change).
+**F3 (MEDIUM) — jobs have a deadline.** `JOB_TIMEOUT_S` (default 900, `ATTOSPIKE_JOB_TIMEOUT_S` to change).
 The operation runs in a daemon thread that the pool stops waiting for, so a hung solver no longer holds one
 of two workers forever. A Python thread cannot be killed, so an abandoned job keeps running in the
 background with its result discarded — stated in the code rather than glossed over.
@@ -2122,7 +2122,7 @@ reading.
 
 ---
 
-# AttoCore MK16 — PRD + the task benchmark (layer 14)
+# AttoSpike MK16 — PRD + the task benchmark (layer 14)
 
 **Base:** the MK15 tree. **Label:** MK16. **Deliverables:** `docs/PRD.md` (new) and R13, the requirement it
 identifies as the only missing piece of the chain.
@@ -2173,7 +2173,7 @@ crossbar model is the honest level here), and any claim that this task says some
 
 ---
 
-# AttoCore MK15 — what changed (layer 13: I-V calibration, the second observable)
+# AttoSpike MK15 — what changed (layer 13: I-V calibration, the second observable)
 
 **Base:** the MK14 tree. **Label:** MK15. **Scope:** the item `docs/CALIBRATION_RECOVERY.md` §7 named —
 *"fitting I-V as well as C-V (the MOSFET now produces I-V, so the machinery is there)"*.
@@ -2214,7 +2214,7 @@ the degeneracy without C-V at all), and the calibration itself.
 
 ---
 
-# AttoCore MK14 — what changed (layer 12: the optimiser defect MK13 found)
+# AttoSpike MK14 — what changed (layer 12: the optimiser defect MK13 found)
 
 **Base:** the MK13 tree. **Label:** MK14. **Scope:** the one defect MK13 measured and left open —
 `docs/CALIBRATION_RECOVERY.md` §3.2, the fitter's early exit accepting a mediocre local minimum.
@@ -2245,7 +2245,7 @@ there), and the calibration itself, which needs measured data.
 
 ---
 
-# AttoCore MK13 — what changed (layer 11: does the fitter work?)
+# AttoSpike MK13 — what changed (layer 11: does the fitter work?)
 
 **Base:** the MK12 tree. **Label:** MK13. **Scope:** the last item on every list — `docs/TCAD_DIRECTION.md`
 §8, *"calibration against measured C-V"* — which needs a table nobody has shipped.
@@ -2291,7 +2291,7 @@ the calibration itself, which needs measured data.
 
 ---
 
-# AttoCore MK12 — what changed (layer 10: short-channel electrostatics)
+# AttoSpike MK12 — what changed (layer 10: short-channel electrostatics)
 
 **Base:** the MK11 tree. **Label:** MK12. **Scope:** the constant MK11 left fitted — `η = η0·exp(−L/L0)`
 with `η0 = 0.15`, `L0 = 0.1 µm`, both picked by hand. Specified in `docs/SHORTCHANNEL.md`.
@@ -2334,7 +2334,7 @@ gate-length-dependent mobility, and calibration.
 
 ---
 
-# AttoCore MK11 — what changed (layer 9: MOSFET short channel)
+# AttoSpike MK11 — what changed (layer 9: MOSFET short channel)
 
 **Base:** the MK10 tree. **Label:** MK11. **Scope:** `docs/MOSFET_DIRECTION.md` §5 — *"Velocity saturation
 and DIBL (both need a lateral field)"* — the two effects that made the MOSFET refuse `L < 0.5 µm`.
@@ -2380,7 +2380,7 @@ inversion charge in the current, RF and noise, calibration.
 
 ---
 
-# AttoCore MK10 — what changed (layer 8: STDP pending work by magnitude)
+# AttoSpike MK10 — what changed (layer 8: STDP pending work by magnitude)
 
 **Base:** the MK9 tree. **Label:** MK10. **Scope:** the gap MK9 measured and named in its own §4.
 
@@ -2419,7 +2419,7 @@ a wider datapath, not a better queue), and reordering of updates across synapses
 
 ---
 
-# AttoCore MK9 — what changed (layer 7: STDP fidelity under load)
+# AttoSpike MK9 — what changed (layer 7: STDP fidelity under load)
 
 **Base:** the MK8 tree. **Label:** MK9. **Scope:** the project's oldest open limitation —
 `docs/AUDIT.md`, "Not fixed": *"STDP engine falls behind the ideal model under load"* — specified in
@@ -2463,7 +2463,7 @@ updates across synapses.
 
 ---
 
-# AttoCore MK8 — what changed (layer 6: correlated input)
+# AttoSpike MK8 — what changed (layer 6: correlated input)
 
 **Base:** the MK7 tree. **Label:** MK8. **Scope:** the last item on `docs/FLOW_AND_GUI.md` §4's
 out-of-scope list — the **correlated-input generator** — specified in `docs/INPUTS.md`.
@@ -2505,7 +2505,7 @@ refractory structure or cross-correlation lag), and plasticity of the input itse
 
 ---
 
-# AttoCore MK7 — what changed (layer 5: a placeable NoC)
+# AttoSpike MK7 — what changed (layer 5: a placeable NoC)
 
 **Base:** the MK6 tree. **Label:** MK7. **Scope:** the last concrete item on `docs/V10_PLAN.md`'s
 "Not done" list — *"noc_router/noc_mesh cannot be placed as top levels (80+ bit ports exceed the HX8K
@@ -2551,7 +2551,7 @@ throughput.
 
 ---
 
-# AttoCore MK6 — what changed (layer 4: the transistor)
+# AttoSpike MK6 — what changed (layer 4: the transistor)
 
 **Base:** the MK5 tree. **Label:** MK6. **Scope:** the next items on the device PRD's open list —
 `docs/TCAD_DIRECTION.md` §8, *"Still open: 2D MOSFET, transport, calibration"* — specified in
@@ -2601,7 +2601,7 @@ measured I–V. Those stay on the §8 list.
 
 ---
 
-# AttoCore MK5 — what changed (layer 3: trap-based synapse physics)
+# AttoSpike MK5 — what changed (layer 3: trap-based synapse physics)
 
 **Base:** the MK4 tree. **Label:** MK5. **Scope:** the first item on the open list of the project's own
 device PRD — `docs/TCAD_DIRECTION.md` §8, *"Still open: 2D MOSFET, transport, trap-based synapse
@@ -2650,7 +2650,7 @@ trap-assisted tunnelling, no 2D effects or transport, no calibration. Those stay
 
 ---
 
-# AttoCore MK4 — what changed (layer 2: multi-chip routing)
+# AttoSpike MK4 — what changed (layer 2: multi-chip routing)
 
 **Base:** the MK3 tree. **Label:** MK4. **Scope:** the last row the project listed as `not-implemented` —
 multi-chip **routing** — specified in `docs/MULTICHIP_ROUTING.md` and built on the MK3 link.
@@ -2700,7 +2700,7 @@ not a network with adaptive paths.
 
 ---
 
-# AttoCore MK3 — what changed (layer 1: off-chip links)
+# AttoSpike MK3 — what changed (layer 1: off-chip links)
 
 **Base:** the MK2 tree. **Label:** MK3. **Scope:** the one row the project still listed as
 `not-implemented` — multi-chip / off-chip links — specified in `docs/MULTICHIP.md` and built here.
@@ -2749,10 +2749,10 @@ not implemented — this is one verified link, not a network of chips.
 
 ---
 
-# AttoCore MK2 — what changed
+# AttoSpike MK2 — what changed
 
-**Base:** AttoCore 0.10.0 (the `AttoCore_01.zip` tree). **Label:** MK2, deliberately not a semantic version.
-**Scope:** every finding in the audit (`AttoCore_Audit_Report.md`), including the job queue and the
+**Base:** AttoSpike 0.10.0 (the `AttoSpike_01.zip` tree). **Label:** MK2, deliberately not a semantic version.
+**Scope:** every finding in the audit (`AttoSpike_Audit_Report.md`), including the job queue and the
 solver caching. Nothing was rewritten for its own sake: same architecture, same module boundaries,
 same "every number carries a label" rule.
 
@@ -2792,7 +2792,7 @@ packets of one pair swapped reports `in_order: False`.
 
 **B4 — the run database grew without limit** (`backend/core/persistence.py`). Traces are now
 zlib-compressed into a `trace_z` BLOB (a 400×64 spike history is ~20× smaller than its JSON),
-the table is pruned to `ATTOCORE_MAX_RUNS` (default 500) after every insert, `(kind, created_at)` is
+the table is pruned to `ATTOSPIKE_MAX_RUNS` (default 500) after every insert, `(kind, created_at)` is
 indexed, `GET /api/runs?limit=` is bounded to 1..500 (it accepted `-1` and returned everything),
 `GET /api/runs/{id}?trace=false` skips the payload, and `GET /api/runs/stats` reports rows and file
 size. `persistence.py` had no tests at all; it now has eight.
@@ -2832,7 +2832,7 @@ pattern was widened (`**/__pycache__/*`), which previously only matched one dire
 **B12 — small consistency drift.** `README` test count corrected; the E2E script's docstring named a
 file that does not exist; `/api/verify/sweep` and `/api/verify/formal` gained the try/except and
 `logger.exception` every other route already had; `logs/` finally has a rotating file handler
-(`ATTOCORE_LOG_DIR=""` disables it, a read-only checkout is not fatal); and `crossbar_core.v` now
+(`ATTOSPIKE_LOG_DIR=""` disables it, a read-only checkout is not fatal); and `crossbar_core.v` now
 range-checks both weight ports, so an out-of-range address returns 0 instead of X.
 
 **B13 — found while building MK2, not in the audit.** `synthesise("noc_router", {"XPOS": 0})` raised
@@ -2882,8 +2882,8 @@ with its reason instead of vanishing into a green tick.
 **G8 — CI lints.** A new `lint` job runs `ruff check` (unused imports and variables, undefined names,
 shadowing) and fails the build on findings. The four dead locals the audit found are gone.
 
-**G9 — packaging.** A `pyproject.toml` (setuptools, `attocore` package, `attocore` console script,
-`dev` extra with pytest/httpx/ruff). `ATTOCORE_DATA_DIR` moves the database out of the source tree,
+**G9 — packaging.** A `pyproject.toml` (setuptools, `attospike` package, `attospike` console script,
+`dev` extra with pytest/httpx/ruff). `ATTOSPIKE_DATA_DIR` moves the database out of the source tree,
 so an installed copy can write somewhere else.
 
 **G10 — non-goals unchanged and still stated**: no multi-chip links or CDC, single-flit unicast mesh

@@ -4,9 +4,9 @@ build-backend = "setuptools.build_meta"
 
 # MK2: there was no packaging at all - cli.py and rtl_verify.py both did sys.path.insert(0, ROOT), and
 # the database path was hard-coded next to the source. This makes `pip install -e .` work and gives the
-# data directory an override (ATTOCORE_DATA_DIR, see backend/core/persistence.py).
+# data directory an override (ATTOSPIKE_DATA_DIR, see backend/core/persistence.py).
 [project]
-name = "attocore"
+name = "attospike"
 version = "0.10.0+mk79"
 description = "Educational neuromorphic simulator: LIF neuron, crossbar, STDP, AER/NoC RTL, and a TCAD-lite device side"
 readme = "README.md"
@@ -25,17 +25,17 @@ dev = ["pytest==9.1.1", "httpx==0.28.1", "ruff>=0.6"]
 # tests/test_gui_render.py also needs `npm install` in frontend_react (react, jsdom, esbuild)
 
 [project.urls]
-Homepage = "https://github.com/LKSH-GNDJ/attocore"
-Source = "https://github.com/LKSH-GNDJ/attocore"
-Issues = "https://github.com/LKSH-GNDJ/attocore/issues"
+Homepage = "https://github.com/LKSH-GNDJ/AttoSpike"
+Source = "https://github.com/LKSH-GNDJ/AttoSpike"
+Issues = "https://github.com/LKSH-GNDJ/AttoSpike/issues"
 
 [project.scripts]
-attocore = "cli:main"
+attospike = "cli:main"
 
 [tool.setuptools]
 packages = ["backend", "backend.core", "backend.models"]
 # MK33: cli.py is a ROOT MODULE, not a package. Without this line `pip install .` ships no `cli` module and
-# the documented `attocore` console script fails with ModuleNotFoundError - which is exactly what happened
+# the documented `attospike` console script fails with ModuleNotFoundError - which is exactly what happened
 # for every install that was not a source checkout.
 py-modules = ["cli"]
 include-package-data = true
@@ -65,14 +65,14 @@ ignore = ["E501", "E731", "E741"]
 #
 #   pytest -m "not slow"            the default: everything that finishes in a couple of minutes
 #   pytest -m slow                  the long ones (TCAD solves, calibration fits, heavy configs)
-#   ATTOCORE_SLOW=1 pytest -m gated the checks that only run when explicitly asked (full mutation run)
+#   ATTOSPIKE_SLOW=1 pytest -m gated the checks that only run when explicitly asked (full mutation run)
 #   pytest                          everything, if you have the time
 #
 # A test is `slow` when it does real numerical work or drives a tool; `gated` when it is skipped unless
-# ATTOCORE_SLOW=1. tools/suite.sh runs the shards in order and is what CI calls.
+# ATTOSPIKE_SLOW=1. tools/suite.sh runs the shards in order and is what CI calls.
 markers = [
     "slow: takes more than ~10 s (TCAD solves, calibration fits, synthesis, heavy RTL configs)",
-    "gated: skipped unless ATTOCORE_SLOW=1 (full mutation run)",
+    "gated: skipped unless ATTOSPIKE_SLOW=1 (full mutation run)",
 ]
 
 [tool.coverage.report]
