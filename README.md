@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="attocore_logo.svg" alt="AttoCore" width="440">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/attocore_logo_white.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/attocore_logo.svg">
+    <img alt="AttoCore logo" src="assets/brand/attocore_logo.svg" width="420">
+  </picture>
 </p>
 
 <p align="center">
@@ -7,265 +11,241 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
 </p>
 
-# AttoCore -- Interactive Educational Neuromorphic Simulator
+# AttoCore
 
-An educational neuromorphic computing platform: a digital Leaky
-Integrate-and-Fire (LIF) neuron core, a multi-neuron synaptic crossbar
-with STDP learning, a FastAPI backend, and two frontend options -- all
-inspired by the PRD's vision of a transparent hardware/software co-design
-teaching tool (ODIN/SpiNNaker-style architecture, no third-party code
-copied -- see Citations below).
+AttoCore is an educational neuromorphic simulator with a device-physics side. It has a Python back end (FastAPI), a React GUI and Verilog RTL.
 
+It takes a digital leaky integrate-and-fire (LIF) neuron, a synaptic crossbar with STDP learning and the Verilog for them. It checks the Verilog against a Python model in a real simulator and in synthesis. A 1D MOS solver (classical and Schrodinger-Poisson) and a variability Monte Carlo connect device parameters to network behaviour.
+
+Every number in the GUI has a label that says how it was obtained. See the section **What is verified** and `docs/RELEASE_MANUAL.md`.
+
+> **WARNING**
+> AttoCore is for learning and for research prototypes. The device models are not calibrated to measurement. The power figure uses an assumed capacitance. Do not use the results to sign off a real chip or a real device. See **What is not verified or not done**.
+
+**New here?** Start with **[docs/TOUR.md](docs/TOUR.md)** — ten steps from device physics to a spiking chip's
+accuracy, with every number in it machine-checked against the build by `tests/test_tour.py`.
+
+## Screenshots
+
+The images show the GUI with the default design (WIDTH 6, SHIFT_N 2, IN_WIDTH 8).
+
+![The Flow screen. A rail on the left groups the screens as Device, Circuit and System. Nine cards show the steps of the flow, each with an evidence label: a solid outline means a tool ran it, a dashed outline means a model or an estimate.](docs/images/flow.png)
+
+*The Flow screen is the first screen. Each card shows a live state, such as the tools on the server and the number of saved runs.*
+
+![Neuron Lab after a run. The fixed-point membrane potential and the float shadow are plotted together, with the difference and the input and spike raster below.](docs/images/neuron-lab.png)
+
+*Neuron Lab compares the hardware-exact fixed-point neuron with a float shadow. The red bars are spikes.*
+
+![Crossbar and STDP Lab after a run. It shows the post-synaptic spike raster, the weight matrix and the STDP lookup table.](docs/images/crossbar-stdp.png)
+
+*Crossbar and STDP Lab shows the spike raster, the weight matrix (with a time slider) and the STDP lookup table.*
+
+## Parts of the program
+
+- `backend/` holds the Python models, the FastAPI server, the SQLite run history and the in-process job queue for long runs.
+- `hdl/` holds the Verilog RTL, the self-checking testbenches and the formal wrappers (`hdl/formal/`).
+- `python/` holds the cycle-accurate golden models that the RTL is checked against.
+- `frontend_react/` is the GUI (React, Vite, recharts). `run.sh` builds it and the server serves it.
+- `tests/` holds the regression tests, the mutation tests and the browser end-to-end test (`tests/e2e/`).
+- `tools/` holds the sharded test runner, the suite status record and the archive builder.
+- `docs/` holds the design notes, the audit logs and the guided tour.
+
+## Prerequisites
+
+- Python 3.11 or newer. The tests ran on 3.11 and 3.13.
+- Node 20 or newer, once, to build the GUI. A release bundle has the GUI already built.
+- Optional: Icarus Verilog, Yosys and nextpnr-ice40. The screens that need them say so when they are missing, and the matching tests skip.
+- Optional, for the browser test: Playwright with Chromium.
+
+## Build and run
+
+Linux and macOS:
+
+```bash
+./run.sh
 ```
-attocore/
-├── attocore_logo.svg / attocore_mark.svg    Wordmark + standalone mark
-├── backend/
-│   ├── api.py                 FastAPI routes
-│   ├── core/
-│   │   ├── lif_sim.py          Single-neuron LIF math (float + fixed-point)
-│   │   ├── crossbar_sim.py     Phase 2: N-input x M-neuron synaptic crossbar
-│   │   ├── stdp.py             Phase 2: pair-based STDP, LUT-driven
-│   │   ├── persistence.py      Phase 2: SQLite run history (stdlib only)
-│   │   └── hdl_generator.py    Jinja2-based dynamic Verilog generation
-│   ├── models/schemas.py       Pydantic v2 request/response schemas
-│   └── templates/lif_neuron.v.j2
-├── frontend/                  Zero-build static UI (vanilla JS + Chart.js CDN)
-├── frontend_react/            Vite + React + recharts (recommended)
-├── hdl/
-│   ├── lif_neuron.v            Single-neuron core
-│   ├── crossbar_core.v         Phase 2: multi-neuron crossbar (reuses lif_neuron.v)
-│   ├── stdp_update.v           Phase 2: TDMA-style STDP hardware engine
-│   └── *_tb.v                  Self-checking testbenches (incl. crossbar_stdp_tb.v, Phase 3)
-├── python/                    Standalone CLI scripts + golden-vector generators
-├── tests/                     Regression tests (arithmetic audits, see Audit log)
-├── data/, logs/               Empty, gitignored
-├── .github/workflows/ci.yml   Runs everything this sandbox couldn't (see below)
-├── cli.py, requirements.txt, .env.example, .gitignore, LICENSE
-└── start_backend.sh, start_frontend.sh, frontend_react/start_react.sh
+
+Windows (PowerShell or double-click `run.bat`):
+
+```powershell
+.\run.bat
 ```
 
-## What's new in Phase 2 (built by impact)
+The script installs the Python packages, builds the GUI and starts the server. Open `http://localhost:8000`.
 
-Ranked by how much closer each gets the repo to the PRD's actual vision:
+To run the tests:
 
-1. **Multi-neuron crossbar** (`backend/core/crossbar_sim.py`,
-   `hdl/crossbar_core.v`) -- the single neuron from Phase 1 becomes an
-   N-input x M-neuron all-to-all synaptic array, matching the PRD's
-   "neurosynaptic crossbar topology." Reuses the already-audited
-   `lif_neuron.v` per neuron rather than duplicating its logic.
-2. **STDP learning** (`backend/core/stdp.py`, `hdl/stdp_update.v`) --
-   pair-based Spike-Timing-Dependent Plasticity, implemented the way the
-   PRD says hardware actually has to do it: a small pre-computed LUT
-   indexed by bucketed `|delta_t|`, not a live `exp()`. The Python side is
-   tested and demonstrably learns (weights measurably shift toward
-   correlated inputs over a run). *(Originally shipped without RTL
-   verification; Phase 3 below closed that gap after finding two more
-   real bugs in the process.)*
-3. **Run persistence** (`backend/core/persistence.py`) -- SQLite via the
-   stdlib only (no new dependency), so the GUI's run history is real
-   instead of aspirational.
-4. **GitHub Actions CI** (`.github/workflows/ci.yml`) -- the actual fix
-   for "couldn't test this in the sandbox": once this is pushed to GitHub,
-   CI installs `fastapi`/`uvicorn`, boots the real server and hits it with
-   `curl`, installs Icarus Verilog and runs the Verilog testbenches, and
-   builds the React frontend with `npm`. Everything this README previously
-   had to describe as "hand-verified" or "untested" gets machine-verified
-   on every push from here on.
+```bash
+python -m pytest tests -q -m "not slow and not gated"     # fast shard
+python -m pytest tests -q -m "slow and not gated"         # slow shard
+python tests/e2e/run_browser_e2e.py                       # needs a running server
+```
 
-Not done in Phase 2 (addressed in Phase 3, or still open): real synthesis
-(Vivado/yosys) replacing the heuristic resource estimator, AER/NoC
-routing, and (done in Phase 3) a golden-model testbench for
-`stdp_update.v`.
+Optional settings (all environment variables, none required): `ATTOCORE_TOKEN` (bearer token for the API), `ATTOCORE_HOST`, `ATTOCORE_SYNC_BUDGET_S`, `ATTOCORE_SYNTH_TIMEOUT_S`, `ATTOCORE_TEST_TMP`, `ATTOCORE_AUDIT_REPORT`.
 
-## What's new in Phase 3
+## Verification status
 
-`stdp_update.v`'s "not yet golden-model verified" label from Phase 2 was
-the biggest honesty gap in the repo, so Phase 3 closed it -- and in the
-process of actually trying to build the testbench (rather than just
-promising one), found two more real bugs that a testbench alone wouldn't
-necessarily have caught on its own, because they were in exactly the kind
-of subtle interconnect/timing territory that's easy to eyeball as correct:
+The tree was built and tested on Linux (2-core container, Python 3.13, Node 22, Icarus Verilog 12.0, Yosys 0.33, nextpnr-ice40).
 
-1. A hardcoded LUT value that had never actually been checked against the
-   Python function it claimed to match (off by one at the edge of the
-   lookup window).
-2. A read/write address mismatch between `crossbar_core.v` and
-   `stdp_update.v` that would have silently applied a weight update to
-   the wrong synapse -- found by hand-tracing the exact clock-edge timing
-   before writing any test vectors, not by running a simulator.
+- Fast shard: 666 passed, 1 skipped, 0 failed.
+- Slow shard: 65 passed, 2 skipped, 0 failed.
+- Browser test (Playwright, Chromium, real server): all checks pass, no console errors.
+- Lint: `ruff check .` is clean.
 
-`python/crossbar_stdp_golden.py` is a new, cycle-accurate model matching
-the hardware's actual deferred/queued update timing (deliberately
-different from `backend/core/stdp.py`'s simpler immediate-update model,
-which was never meant to be bit-exact with the RTL). `hdl/crossbar_stdp_tb.v`
-checks both the spike raster and the final learned weight matrix against
-it. Full details in the Audit log below.
+The suite status is recorded in `docs/SUITE_STATUS.md`. GitHub Actions has not run yet on this tree. The Windows and macOS builds were not tested.
 
-## What's actually verified vs. not
+## What is in it
 
-| Piece | Status |
+| Area | Files |
 |---|---|
-| `backend/core/lif_sim.py`, `crossbar_sim.py`, `stdp.py`, `persistence.py` | **Ran directly**, including an end-to-end crossbar+STDP run that measurably learns |
-| `hdl_generator.py` + Jinja2 template | **Ran directly**, output matches the hand-written core |
-| `tests/test_accumulator_width.py`, `tests/test_crossbar_arithmetic.py` | **Ran directly** -- see Audit log, these caught a real bug |
-| `cli.py` | **Ran directly**, end-to-end |
-| `backend/api.py` (incl. new crossbar/STDP/runs endpoints) | Written to standard FastAPI/Pydantic v2 patterns, endpoint *bodies* exercised directly (bypassing the decorator layer, which needs `fastapi` installed); **CI now boots the real server on every push** |
-| `frontend/index.html`, `frontend_react/*` | Written and reviewed; **CI now builds the React app on every push**; neither has been opened in a live browser against a running backend here |
-| `hdl/lif_neuron.v`, `crossbar_core.v` + testbenches | Golden-model verified at the arithmetic level (Python emulates the exact fixed-width Verilog semantics); **CI now actually simulates both with Icarus Verilog on every push** |
-| `hdl/stdp_update.v` + `crossbar_stdp_tb.v` | Golden-model verified as of Phase 3 (spike raster + final learned weight matrix checked against `python/crossbar_stdp_golden.py`'s cycle-accurate hardware-timing model) -- but like all HDL in this repo, **not yet run through an actual Verilog simulator** |
+| Python models and API | `backend/` (FastAPI, Pydantic v2, SQLite run history, in-process job queue for the long runs) |
+| RTL | `hdl/lif_neuron.v`, `crossbar_core.v`, `stdp_update.v` (with `LANES`), `aer_router.v`, self-checking testbenches, formal wrappers in `hdl/formal/` |
+| Golden models | `python/*_golden.py` (cycle-accurate), `backend/core/stdp.py` (ideal) |
+| Device models | `backend/core/tcad_mos.py`, `tcad_sp.py`, `variability.py`, `calibrate.py` |
+| GUI | `frontend_react/` (React, Vite, recharts): Flow, Device Lab, Variability, Neuron Lab, Crossbar and STDP Lab, Hardware View, Resource Report, Network (AER), Mesh (NoC), Power, Run History, Verification |
+| Tests | `tests/` — ask the suite, not this file: `python -m pytest --collect-only -q` prints the count. Also `tools/suite.sh` (sharded runner) and `tools/stdp_load_study.py` |
+| Docs | `MK2_CHANGELOG.md`, `docs/RELEASE_MANUAL.md`, `FLOW_AND_GUI.md`, `V09_PLAN.md`, `AER_DESIGN.md`, `TCAD_DIRECTION.md`, `QUANTUM_DIRECTION.md`, `AUDIT.md`, `AUDIT_LOG.md` |
 
-## Running it
+## What is verified
 
-```bash
-pip install -r requirements.txt
-./start_backend.sh                       # http://localhost:8000, docs at /docs
-./start_frontend.sh                      # static UI, http://localhost:5500
-# or: cd frontend_react && ./start_react.sh   # http://localhost:5173
+Labels: **golden-model** = checked against the Python model only. **RTL simulated** = run in Icarus Verilog and diffed against the golden model. **synthesised** = Yosys cell counts. **device-model** = checked against closed-form theory, not measurement. **heuristic** = a formula, not a tool result.
 
-# No web stack:
-python3 cli.py simulate --width 6 --shift-n 2 --steps 64
-python3 cli.py hdl --width 6 --shift-n 2 --in-width 8 --neurons 16
+| Piece | Status | Evidence |
+|---|---|---|
+| `lif_neuron.v`, `crossbar_core.v`, `stdp_update.v`, `aer_router.v`, `snn_tile.v`, `snn_chain.v`, `noc_router.v`, `noc_mesh.v`, `snn_mesh.v` | **RTL simulated** (Icarus 12.0). 40 random seeds x 11 testbenches match the golden models (spike raster, final weights, router packet stream, chain/mesh rasters and counters), including a directed reset test; separate heavy-load tests | `tests/test_rtl_simulation.py`, `/api/verify` |
+| Jinja2-generated `lif_neuron.v` | **RTL simulated**: behaves identically to the hand-written core (4 parameter sets, signed random inputs) | `tests/test_generated_hdl_equivalence.py` |
+| Wider RTL coverage | **RTL simulated**: 8 neuron configs (WIDTH 4 to 10, SHIFT_N 1 to 3, IN_WIDTH 6 to 12), 5 crossbar/STDP sizes (2x2 up to 8x8), 6 STDP lane configs, 7 AER router configs, 7 chain, 8 NoC and 6 mesh configs x 2 seeds = 104/104 match; 23 deliberately broken RTL variants (mutants: neuron, STDP, lanes, AER, chain, mesh, crossbar, tile) are all caught | `/api/verify/sweep`, `tests/test_rtl_simulation.py` |
+| Formal properties | **Formal (Yosys induction, unbounded, small configs)**: `lif_neuron` (W=4) equals an integer-arithmetic spec for all inputs; `stdp_update` (2x2) never writes a weight outside -7..7, outside the array, or right after reset. Each also fails on a broken RTL (4/4 caught). Only these properties | `/api/verify/formal`, `tests/test_formal.py` |
+| Larger lanes and sizes | **RTL simulated** (`sweep` with `big`): LANES 8, 12, 16 and sizes 12x12, 16x16, 24x24, 32x32 and 10x13, 10 configs x 2 seeds = 20/20 match the golden model, with real activity (e.g. 32x32 / 16 lanes: 1130 post spikes, 617 of 1024 weights changed). Matching the model is not exactness under load. Sizes above 32x32 not tried | `/api/verify/sweep` with `big`, `tests/test_v10.py` |
+| STDP lanes | **Capacity, measured on golden models** (same scripted spikes, 600 cycles, 5 seeds): at low load (4x4, 2%) every lane count equals the ideal model exactly; under load more lanes get closer but do not reach it (see below). Isolated events stay exact at 1, 2 and 4 lanes | `tools/stdp_load_study.py`, `tests/test_stdp_lanes.py` |
+| AER router | **RTL simulated** standalone (golden-vs-RTL packet stream, drop counter, round-robin fairness); gained an `out_ready` stall input in v0.10. The Python chain behind the Network screen is still **golden-model only** (the RTL chain below is a separate, verified design) | `docs/AER_DESIGN.md`, `tests/test_aer.py` |
+| Router in the STDP crossbars | **RTL simulated**: `snn_chain.v` joins 2 to 4 STDP tiles with multicast AER routers; 72 configs match the golden model (rasters, final weights, drop counts); 2 mutants caught. Router drops are lost events | `docs/V10_PLAN.md`, `hdl/snn_chain_tb.v` |
+| Mesh and flow control | **RTL simulated**: XY-routed mesh, FIFO per input, valid/ready back-pressure (`noc_router.v`, `noc_mesh.v`); STDP tiles on the mesh (`snn_mesh.v`). Per cycle match with the Python models over 8 + 6 configs; hot-spot traffic causes back-pressure with 0 FIFO overflows and no packet lost, duplicated or reordered inside the network; the mesh mutants are caught. Single flit, unicast, no virtual channels. Deadlock freedom is **proved** for these assumptions (dimension-order routing, single flit, back-pressure, no misrouting), with each premise machine-checked — `docs/NOC_DEADLOCK.md` | `docs/V10_RESULTS.md`, `tests/test_v10.py`, `/api/noc/simulate` |
+| Power estimate | **Heuristic**: net-bit transitions counted from an RTL simulation (VCD) times an **assumed** capacitance (5 fF per bit, 1.0 V, 40 MHz, all editable). Relative comparisons only; not calibrated; no static, clock-tree or I/O power; memory arrays not counted | `backend/core/power.py`, `/api/power`, `docs/V10_RESULTS.md` |
+| Resource numbers | **Synthesised** (Yosys 0.33; generic, iCE40, ECP5): STDP 4x4 on iCE40 (MK10 counter engine, re-measured at MK78 on Yosys 0.33, 2-core container) = 3142 / 5562 / 8607 LUTs at 1 / 2 / 4 lanes (20 / 41 / 80 s); 8x8 at 1 lane = 11915 LUTs (126 s). 8x8 at 4 lanes did not finish within a 10-minute limit here. **The numbers quoted before MK78 (379 / 433 / 601 at 4x4; 1359 / 1538 / 1828 at 8x8; 5036 / 7843 at 16x16) were for the one-bit-flag engine that MK9/MK10 replaced, and were never re-measured**; 8x8 and larger no longer fit the 7680-cell iCE40 HX8K at any lane count measured. Cell counts only; the server's synthesis limit is 120 s by default and `ATTOCORE_SYNTH_TIMEOUT_S` raises it | `/api/synth` |
+| STDP fidelity under load (MK9, MK10) | **RTL simulated** against the golden model, plus a measured under-load study. MK9 replaced the 1-bit pending flag with event counters (a burst of k events → k updates); MK10 replaced the stored `dt` with **per-magnitude counters**, because the LUT only ever returns 3, 2 or 1. Distance to the ideal model at 8x8: 150/85/65 (flags) → **71/12/2** (1/2/4 lanes). At 16x16: 935/924/890 → **954/913/859**, with *fewer* applied updates than MK9 — fewer correctly-sized updates beat more wrongly-sized ones. 16x16 is still backlog-limited, which is structural | `docs/STDP_FIDELITY.md`, `hdl/stdp_update.v`, `tools/stdp_load_study.py` |
+| STDP event counters (MK9) | **RTL simulated** against the golden model, plus a measured under-load study. 3-bit saturating event counters replace the 1-bit pending flag, so a burst of k events produces k updates instead of 1. At 8x8 the engine is now close to the ideal model (distance 150/85/65 → 134/52/26 for 1/2/4 lanes). At 16x16 the applied count doubles (189 → 381 of 943) but the distance **worsens** (935 → 1022): applying a burst with one stored dt compounds the magnitude error. Named as the next step | `docs/STDP_FIDELITY.md`, `hdl/stdp_update.v`, `tools/stdp_load_study.py`, `tests/test_stdp_pending_flags.py` |
+| Correlated input (MK8) | **golden-model**: exchangeable Bernoulli stimulus where `rho` is the exact pairwise correlation coefficient and the marginal rate is unchanged. 9 checks (rate, rho recovered at three values, rho=1 identical, rho=0 independent, monotone, burstiness, determinism). Correlation raises the output Fano factor but is **not** monotone in rho — measured, not assumed | `docs/INPUTS.md`, `backend/core/inputs.py`, `tests/test_inputs.py`, `/api/inputs/correlated` |
+| Placeable NoC (MK7) | **place-and-route**: `noc_router` behind serial pads, 2293 LUTs / 1767 FF, **90.0 MHz** on HX8K (seed 1) — the router itself cannot be placed (200-bit port list) and this is the wrapper `V10_PLAN.md` said was needed. Packets cross the pads to the right port; the pad costs a frame of latency and drops under overload, counted | `docs/NOC_PLACEMENT.md`, `hdl/noc_router_serial.v`, `tests/test_noc_placement.py` |
+| Timing (Fmax) | **Place-and-route** (nextpnr-ice40, HX8K ct256): e.g. `lif_neuron` about 87 MHz at seed 1; STDP 4x4 (MK10 counter engine, re-measured at MK78, seed 1) 31.3 MHz at 1 lane (3199 logic cells); at 2 lanes nextpnr did not finish within its 90 s limit here, and 4 lanes (8607 LUTs) cannot fit the HX8K. The older 41 / 56 MHz figures were for the retired flag engine. One device, one seed, no pin constraints, nextpnr's estimate, not board-measured. iCE40 only. MK78 re-measurement: `snn_tile` 4x4 at 1 lane 25.2 MHz (3833 logic cells; the v0.10 figure of 39.4 MHz / 1107 cells was for the flag engine); v0.10: and `aer_router` 8-to-8 37.5 MHz (294 cells), seed 1. `noc_router` and `noc_mesh` could **not** be placed as top levels: their ports (80+ bits) exceed the HX8K's I/O pins, so they have synthesis counts only | `/api/synth` with `pnr`, `tests/test_pnr.py`, `tests/test_v10.py` |
+| Live audit (MK79, PRD R71) | Ran the checks instead of describing them. Found the reason the fast shard was never run whole: **one test was five minutes long and marked `fast`** — it calls all 47 endpoints twice. Marked slow, the file now takes **20 s**. Live result: everything compiles and imports, no TODOs or stubs, deps complete, and the **fast shard is 551 passed / 0 failed** | `docs/PRD.md` R71, `tests/test_determinism.py` |
+| Incident provenance (MK78, PRD R70) | Which archives carried MK77's corruption, established by reading `api.py` out of each one: **MK72, MK73, MK74, MK75**. MK70/MK71 clean, MK76 never delivered. `docs/INCIDENT_M14.md` records what happened, the three reasons the checks missed it, and the fix — five tests keep it honest | `docs/PRD.md` R70, `docs/INCIDENT_M14.md` |
+| A mutant shipped in the tree (MK77, PRD R69) | The worst defect so far: **M14 was left applied** — `backend/api.py` returned 500 for a validation error, for at least three releases, under a comment saying it must be 422. It hid because the mutant reported **`stale`**, and corruption looked exactly like drift. The runner now verifies the restore by SHA-256, and three tests guard the tree's state | `docs/PRD.md` R69, `tests/test_mutants_restore.py` |
+| Two more modules typed (MK76, PRD R68) | `aer` and `mosfet` off the mypy debt list — **six remain**. `mosfet` was a plain wrong annotation (`dict[str, float]` for a heterogeneous payload); `aer` was a **shadowed loop variable**, `t` used for a routing table and then for a cycle index. Works, but a trap for the next edit. Second time annotating has found a real defect rather than a nicety | `docs/PRD.md` R68, `backend/core/aer.py` |
+| All three shards recorded (MK75, PRD R67) | The gated shard **skips silently without `ATTOCORE_SLOW=1`** and exits 0 — a shard that did nothing would have looked green. Now run for real: **580 passed, 0 failed** across fast (515), slow (63, batched) and gated (2). Two guards added: a shard must pass at least one test, and the flag is asserted in both places it must appear | `docs/PRD.md` R67, `docs/SUITE_STATUS.md` |
+| Slow shard complete (MK74, PRD R66) | **63 of 63 slow tests green**: twelve RTL configs from 8×8 to 32×32/16 lanes (largest 209.7 s), the full 23-mutant suite, nine calibration-recovery tests, the five-oxide sweep. Recorded as **run in batches** — distinct from *partially run*, because one is a property of the runner and the other of the coverage. **Nothing was broken** | `docs/PRD.md` R66, `docs/SUITE_STATUS.md` |
+| Stale mutants (MK73, PRD R65) | Running the gated shard found **two mutants that had stopped testing anything** — reported `stale`, not passed. M22 still pointed at the 133 s check MK68 had added a fast case for and never repointed, and targeted a **conditional** field; M14 matched 23 identical lines and was ambiguous. Both repointed: **23/23 caught**. Slow shard now **36 of 63** | `docs/PRD.md` R65, `tools/mutants_py.py` |
+| Partial runs (MK72, PRD R64) | MK71 left the slow shard unrun. **27 of 63 slow tests now run green**, including the 32×32/16-lane RTL config at **209.7 s**. The rest don't fit a session, so the record says `27 of 63` and states that the remainder has not run against this version — the difference between a gap and a lie. Two of my own recording mistakes were caught by reading the generated document | `docs/PRD.md` R64, `docs/SUITE_STATUS.md` |
+| Suite records itself (MK71, PRD R63) | The structural cause of MK70: the whole suite hadn't been run. Each shard now records its outcome — passed, failed, skipped, when — into a **shipped document**, and a test fails when `VERSION` moves past the record. A document, not runtime state, because two earlier guards passed locally and failed on a fresh checkout for reading `data/` | `docs/PRD.md` R63, `docs/SUITE_STATUS.md`, `tests/test_suite_record.py` |
+| A regression found (MK70, PRD R62) | Running the whole fast shard for the first time since MK54 found **two failures**: `/api/tcad/calibrate/identify` had **no screen**, live for sixteen releases. The R18 guard worked perfectly — **it was never run**. Fixed with a real button and panel, executed by the harness; and the test stub gained a `.text()` so a missing fixture reports 404 rather than `res.text is not a function` | `docs/PRD.md` R62, `DeviceChain.jsx`, `render_check.cjs` |
+| Expensive guard made cheap (MK69, PRD R61) | MK68 flagged the 200 s budget guard; this pays it down to **32 s**. Four changes — and the last one found a cost **no duration report shows**: pytest said 39 s while the wall clock said 163 s, because a test had left a 108 s job running and the process waited for it at exit. Recorded costs are now **wall time** | `docs/PRD.md` R61, `tests/test_endpoint_budget.py`, `docs/CHECKS.md` |
+| Guard costs (MK68, PRD R60) | MK67's lesson generalised: **cost decides whether a guard is ever validated**. Every guard's runtime is now recorded — `test_endpoint_budget.py` at **200 s**, `test_api_shape.py` at **133 s** — and anything over 30 s is flagged as expensive to validate. The worst offender got a millisecond-scale case so its proof stays cheap | `docs/PRD.md` R60, `docs/CHECKS.md`, `tests/test_api_shape.py` |
+| Last unproved guard (MK67, PRD R59) | MK66 listed one guard with no negative control. Closing it found **why**: the determinism test calls 38 endpoints twice, so breaking it deliberately timed out — **the guard was unproved because it was slow**. A fast focused case (two crossbars, same seed → same weights) now catches M23, and the inventory shows **nothing unproved** | `docs/PRD.md` R59, `tests/test_determinism.py`, `docs/CHECKS.md` |
+| Machinery inventoried (MK66, PRD R58) | 19 test files test the project's *claims*, not the product — and five of the last six defects were in that machinery. `docs/CHECKS.md` records what each guard protects and **how the guard is itself checked**: 18 are proved by a failure they have actually had, and **one (determinism) has no negative control**, stated rather than assumed | `docs/PRD.md` R58, `docs/CHECKS.md`, `tests/test_checks_inventory.py` |
+| Export path (MK65, PRD R57) | The `download` helper behind all three buttons, measured with stubs: one blob, one click, **revoked** (no leak), right name and content. Also: a `.v` download carries the source byte for byte, an empty export doesn't throw, and each button is **disabled until it has something to export**. Two browser-only risks are **stated as unchecked** rather than implied by a green tick | `docs/PRD.md` R57, `tests/test_download.py` |
+| CSV export fixed (MK64, PRD R56) | The export buttons had never been executed. `toCsv` — shared by two of them — produced **three fields** from `"a,b"`, broke on quotes and newlines, and **silently dropped** a row whose keys differed from the first. Fixed with RFC 4180 escaping and a union of keys; six tests that parse the output rather than counting commas | `docs/PRD.md` R56, `tests/test_csv_export.py` |
+| References checked (MK63, PRD R55) | A document citing `docs/X.md` makes a checkable claim. **Five broken pointers found**: two to a renamed document, and — sharpest — **my own generated `PARAM_COVERAGE.md` cited a test file that doesn't exist**, because I renamed the guard two releases earlier and the generator repeated the wrong string. Historical breaks are exempted individually with reasons, and a stale exemption is itself a failure | `docs/PRD.md` R55, `tools/link_check.py`, `tests/test_links.py` |
+| Docs index (MK62, PRD R54) | 34 documents and no map — a reader couldn't tell a current spec from a measurement from a v0.10 record. `docs/INDEX.md` is generated, one line per document, in a **reading order** (and says it is not a hierarchy). It found `V10_RESULTS.md` — real measured numbers — which my own list had missed, on its first run | `docs/PRD.md` R54, `docs/INDEX.md`, `tests/test_docs_index.py` |
+| Failing backend (MK61, PRD R53) | The harness had only ever stubbed **success**. All 14 tabs now run against a 500, a thrown fetch and a non-JSON body, with their actions **clicked**. Result: **no defect** — every tab survives and reports. What it found was two wrong detectors of mine, both checking `textContent` for the word "error" when `RunHistory` renders `network down` into a `.status.err` element and never calls `setStatus` | `docs/PRD.md` R53, `tests/test_gui_failure.py` |
+| API shape contract (MK60, PRD R52) | Endpoints return plain dicts, so a refactor can drop a key the GUI reads and nothing notices until a click. 37 endpoints' keys are now recorded **one level deep** and guarded. The guard was wrong twice first — it skipped `/api/power` (which the GUI uses) and recorded only top-level keys, making that contract a single useless `["point"]`. Proved by **M22**, a dropped-key mutant | `docs/PRD.md` R52, `tools/api_shape.py`, `tests/test_api_shape.py` |
+| NoC depth range (MK59, PRD R51) | Closed another unvisited range: `Noc.depth` was tested at **2–4 of a declared 2–15**. The mesh is correct at every depth, and the deadlock argument holds at the top. The insight: beyond depth ~8 the network **saturates** — `injected` and `latency` are identical at 8 and 15, so depth is not a performance knob for this traffic | `docs/PRD.md` R51, `tests/test_noc_depth.py` |
+| Out-of-range values (MK58, PRD R50) | Investigating MK57's three out-of-range visits found **no defect**: two are rejection tests the model correctly refuses, one is check 10's deliberate `v_sat → ∞` limit — and the API still returns 422 for it. So the **instrument** got stricter instead: the recorder notes whether each call raised, and any value *accepted* outside its schema needs a written justification or the report fails | `docs/PRD.md` R50, `docs/PARAM_COVERAGE.md`, `tests/test_param_extremes.py` |
+| Range coverage (MK57, PRD R49) | Generalises MK56: records what the tests actually pass and compares it with what the schemas declare. Found `tox_nm` visited over **1–5 nm of a declared 0.5–20**, and Na only to **7.2e17 of 1e19** — the same shape of hole. At the extremes **the model is sound** (17/17 checks), so the ends are now locked in. Eight parameters are visited exactly once. And the first version of the report carried a **hand-typed** range table that was wrong — the drift it exists to catch, inside the tool | `docs/PRD.md` R49, `docs/PARAM_COVERAGE.md`, `tests/test_param_extremes.py` |
+| Oxide range (MK56, PRD R48) | Why did MK55's crash survive fifty releases? **Every recovery study used tox = 2.0 nm** — a parameter region nobody varied. Now covered at 1.5/1.8/2.0/3.0/5.0 nm, and the recovery study has an oxide axis. The finding: the **fit was never broken** (0.00 % in tox at 1.5 nm) — only the generator was, which is the kind of defect a project is least likely to notice | `docs/PRD.md` R48, `tests/test_oxide_range.py` |
+| Advice tested (MK55, PRD R47) | Tested the recommendation the last two releases both made — *"fit both tables together"*. Found **a crash on the common case**: `synthetic_table` died with `TypeError` for **any oxide below ~1.9 nm** (the model can't reach those biases). And **a correction**: the joint fit returns what the C-V table says, so it removes the need for a *prior*, not *error* — a 10 % wrong C-V still gives Na 0.1 dex off, with a good residual. Both documents corrected | `docs/PRD.md` R47, `tests/test_joint_advice.py` |
+| What a table determines (MK54, PRD R46) | Can the fit **detect** a wrong oxide? Measured: **no** — the residual profile in Na is the same curve with the right and the wrong tox, so it is *confidently* wrong. Reports what is knowable instead: the **profile width** (how sharply the table pins Na) and the **oxide-uncertainty band**, and says which one is limiting — at 2 % tox the table limits it, at 10 % the oxide does | `docs/PRD.md` R46, `docs/IDENTIFIABILITY.md`, `tests/test_identifiability.py` |
+| Error budget (MK53, PRD R45) | Answers *"how good must my table be?"* — ten measured rows. A gate offset is **absorbed** by the fit; a current-gain error moves mobility, not doping; noise degrades gracefully. The finding: **a 10 % oxide-thickness error biases Na by 26 % and mobility by 11 % while the residual stays at 0.0018** — a small residual is not a certificate. Labelled `heuristic`, not a validation | `docs/PRD.md` R45, `docs/ERROR_BUDGET.md`, `tests/test_error_budget.py` |
+| Paste-and-fit executed (MK52, PRD R44) | R23 mounted every tab and R24 clicked every primary action — **neither touched the calibration card**, the one journey the product exists for. Now executed: a real twelve-point table is typed into the textarea (native setter + input event, since `.value` alone doesn't notify React), **Fit I-V** is clicked, and the fit's Na/tox/mobility must appear. First run produced *nothing* — the harness was missing a route, not the component | `docs/PRD.md` R44, `tests/test_gui_render.py` |
+| Client ↔ API (MK51, PRD R43) | The drift direction nobody checked: R18 proved every endpoint has a screen, never that every call the **client** makes still reaches a route. Renaming an endpoint would break a tab silently until clicked. 38 client calls now resolved against the live route table — and the guard is **proved able to fail** by a route-rename mutant (M21) | `docs/PRD.md` R43, `tests/test_client_routes.py` |
+| Table formats (MK50, PRD R42) | Probed the calibration parser against the shapes a real export takes: ten common formats already worked, and one did not — an **Excel export under an EU/Indian locale** (`0,2;1,2e-9`) failed with *"gate voltages must be distinct"*, telling the user nothing. For a project whose last blocker is a user-supplied table, that was the most expensive bug in it. Now parsed, with every rejection asserting it names the real problem | `docs/PRD.md` R42, `tests/test_table_formats.py` |
+| Mutants reach the API (MK49, PRD R41) | Extended the mutant set to the schema bounds, the API error mapping and the fitters — **three of eight new mutants survived**, each a real hole: `MosRequest.na_cm3`'s declared range was **decoration** (both tightening and loosening it passed the whole suite), "nothing moves at 300 K" allowed 1 mV of slack so a 0.01 % `ni` change slipped through, and no test checked that a non-local FIFO stops at its depth. All three closed; **20/20 caught** | `docs/PRD.md` R41, `docs/MUTANTS_PY.md`, `tests/test_schema_bounds.py` |
+| Python mutants (MK48, PRD R40) | *"Every check can fail"* was enforced for the Verilog (23 RTL mutants) and never for the **Python** — forty releases of backend tests were trusted, not tested. `tools/mutants_py.py` applies 11 semantic changes: **eleven of eleven caught**, several targeting this project's own recent fixes. A **control** must survive, so a harness that always reports "caught" cannot look perfect | `docs/PRD.md` R40, `docs/MUTANTS_PY.md`, `tests/test_python_mutants.py` |
+| Type debt shrunk (MK47, PRD R39) | The mypy debt list went from **ten modules to eight**. Annotating `synth` found a real defect: it guarded nextpnr's availability with one call and used a **different call's** result, so a disagreement would have passed `None` to `subprocess.run`. The list is now **pinned**, so it can neither grow quietly nor be rewritten in place. `aer` stays on it — its remaining errors are an inference puzzle, and guessing annotations until the red goes away is not a fix | `docs/PRD.md` R39, `tests/test_type_check.py` |
+| RTL edges guarded (MK46, PRD R38) | A correction to my own gap list: the large configurations were **already** standing tests since MK28 — 32×32/16 lanes measured at **179 s**, passing. What was missing was a guard (the `slow` marker and the hardest cases can no longer vanish), a runtime record that says what it did *not* measure, and a fix to a **user-visible falsehood**: `/api/status` still told the GUI that lanes above 4 were "not simulated" | `docs/PRD.md` R38, `docs/RTL_EDGES.md`, `tests/test_rtl_edges.py` |
+| Deadlock proof (MK45, PRD R37) | Replaced the project's weakest sentence — *"deadlock freedom is observed, not proved"* — with the Dally–Seitz argument, and checked **each premise against the implementation**: X-then-Y for every (src, dst) on five mesh shapes, monotone hop sequences, one flit per packet, no drops, and a **saturated network that still drains**. Says what is still unproved: livelock, faults, Verilog equivalence | `docs/PRD.md` R37, `docs/NOC_DEADLOCK.md`, `tests/test_noc_deadlock.py` |
+| Whole power budget (MK44, PRD R36) | Five terms — switching (**measured** from the VCD), memory, clock, I/O, static — each with its constant and count, in **both** units. Two of my own errors caught by the checks: I first reported leakage *per cycle* (which falls with frequency, meaninglessly) and charged the arrays full price with the clock stopped. I/O is scoped on-chip by default, because a package pin is 10× larger and would swamp a core estimate | `docs/PRD.md` R36, `docs/POWER.md`, `tests/test_power_breakdown.py` |
+| Temperature (MK43, PRD R35) | `t_k` was validated, in the schema, and **physically wrong**: Vt went **+2.93 mV/K** (real silicon falls). `ni` was frozen at 300 K, so `φf` rose instead of falling. Fixed → **−0.51 mV/K**, monotonic 200–500 K. Fixing it exposed a second bug: the Poisson solver held a 300 K thermal voltage while being handed 400 K's `ni`, so the closed form and the solver disagreed by 4.8 % — now 0.00 % at every temperature. Nothing moves at 300 K | `docs/PRD.md` R35, `docs/TEMPERATURE.md`, `tests/test_temperature.py` |
+| Tour brought up to date (MK42, PRD R34) | The guided tour was written at MK29 and had **zero** mentions of jobs, pasting your own data, or checking the project's claims — it ended at *"what is not proven"* without saying how to close the gap. Three steps added: install (with the `attocore` bug that made it fail), **bring your own table** (with the 0.375 dex degeneracy), and **check the claims**. Numbers still machine-checked | `docs/PRD.md` R34, `docs/TOUR.md`, `tests/test_tour.py` |
+| Documents checked (MK41, PRD R33) | Five documents were stale: the README claimed `8 testbenches` (there are 11) and `14 mutants` (23), the release manual repeated both, the STDP document said `19`, and the PRD's own release list stopped at **MK18**. `tests/test_doc_claims.py` now compares every such count with the tree, exempts historical documents by name, and requires the release list to reach `VERSION` | `docs/PRD.md` R33, `tests/test_doc_claims.py` |
+| Type checking (MK40, PRD R32) | Closed the other half of audit **G8**. mypy over `backend/` gave **60 errors**; almost all annotation gaps, but **two real defects**: `rtl_verify._load` indexed a possibly-`None` importlib spec (a missing golden model would have raised `AttributeError` instead of naming the file), and `jobs.get()` was annotated `-> dict` while returning `None`. Clean on 30 modules; ten modules' debt is listed with reasons and a test fails if it grows | `docs/PRD.md` R32, `tests/test_type_check.py` |
+| No blocking endpoints (MK39, PRD R31) | Closed audit **G4**, the last live defect in the audit: `/api/synth` (120 s) and `/api/verify/sweep` (**108 s**) held the connection. They now submit a job and wait at most 8 s — **200 with the result** if quick, **202 with a job id** if not — and the client follows the 202 transparently. The slow-by-design list is **empty** | `docs/PRD.md` R31, `_run_or_hand_off`, `tests/test_endpoint_budget.py` |
+| Coverage baseline (MK38, PRD R30) | Audit **G8** moved on without being over-claimed: `tools/coverage.sh`, a measured baseline of all 25 backend modules (**63 %** of 3064 statements on the fast shard), a `fail_under = 60` floor — and the selection stated, because the slow tests are what cover `tcad_sp` (12 % here, 98 % with its own tests). G8 stays **partly closed**: still no `mypy`, and a test asserts that stays said | `docs/PRD.md` R30, `docs/COVERAGE.md`, `tests/test_coverage_floor.py` |
+| Audit status (MK37, PRD R29) | The audit's ten **gaps** had decayed further than its bugs: G10 still said *"no multi-chip/CDC links"* four releases after MK3/MK4 built them, and *"STDP still falls behind"* two after MK9/MK10 fixed it. `docs/AUDIT_STATUS.md` is now generated — 22 findings with status, closing release and enforcing test — and the partly-closed ones (G4, G8) stay partly closed | `docs/PRD.md` R29, `tools/audit_status.py`, `tests/test_audit_status.py` |
+| Audit regressions (MK36, PRD R28) | The founding document's **B1–B12** were fixed in MK2 and no test had named any of them since. Fourteen regression tests now fail if a fix returns. Writing them found that `.gitignore` never excluded `.pytest_cache/` — the very directory B11 found shipped — and that **B12's drift had recurred**: the README claimed 270 tests where there were 410, so it no longer states a count | `docs/PRD.md` R28, `tests/test_audit_regressions.py` |
+| Determinism (MK35, PRD R27) | *"Same seed, same numbers"* had been taken on trust. Now checked within a process, **across two processes with different `PYTHONHASHSEED`**, through the whole device → weights → accuracy chain, and against the golden-vector generators — plus the other half: a different seed must give different numbers. Result: everything repeats except `run_id`, the persistence handle | `docs/PRD.md` R27, `tests/test_determinism.py` |
+| Cost budget (MK34, PRD R26) | The PRD's *"interactive endpoints under a few seconds"* had never been measured. Found **`/api/tcad/calibrate/recover` taking 50 s synchronously** — a browser request that hangs, while a job op sat two lines away — now a job. And `consistency` re-solving a 960-point grid on every call for a constant: cached, **8.0 s cold → 0.01 s warm**. Every route now carries a budget | `docs/PRD.md` R26, `tests/test_endpoint_budget.py` |
+| Install path (MK33, PRD R25) | The one path never walked: `pip install .` → `attocore` → a real socket. Found that **the documented `attocore` command had never worked on an install** — `pyproject.toml` declared `packages` but not `py-modules`, so `cli.py` was never shipped. Fixed, and `tests/test_install_and_serve.py` now builds a venv, installs the tree, runs the CLI and starts a real uvicorn server | `docs/PRD.md` R25, `pyproject.toml`, `tests/test_install_and_serve.py` |
+| Every tab clicked (MK32, PRD R24) | Thirteen click paths across ten tabs, judged by what each tab **reports** rather than by how much text it produced. Found the Power tab printing **"undefined pJ/cycle-equivalent"** whenever `iverilog` is absent — the default for a user without the EDA tools. The harness now fails on the literal string `undefined` from any screen | `docs/PRD.md` R24, `frontend_react/render_check.cjs`, `tests/test_gui_render.py` |
+| All tabs executed (MK31, PRD R23) | The other twelve tabs had never been run. The first execution found a **shipped crash**: `Network.jsx` had `{dest, line}` inside JSX text — an expression evaluating two undefined variables, throwing `ReferenceError` when the AER tab opened. Broken since **MK4**, invisible to every API test. Fixed, and all fourteen tabs now mount under jsdom | `docs/PRD.md` R23, `frontend_react/render_check.cjs`, `tests/test_gui_render.py` |
+| Screen render tests (MK30, PRD R22) | The GUI had **never been executed** — every claim rested on the API returning the right JSON. Now jsdom mounts the two newest screens with payloads captured from the real endpoints, clicks the button, and asserts the numbers reach the DOM (7 API calls, 8 values checked). It also documents what it cannot see: no layout, no CSS, and chart contents are invisible to jsdom. Skips rather than fails without `node_modules` | `docs/PRD.md` R22, `frontend_react/render_check.cjs`, `tests/test_gui_render.py` |
+| Verifiable tests (MK28, PRD R20) | The 32×32 / 16-lane configuration — reported "not re-run" for **twelve consecutive releases** — was never broken, only never run: it sat inside a single test doing twenty RTL simulations. Split into one test per configuration, **all ten pass**, the largest in 195 s. No "not re-run" left in the suite | `docs/PRD.md` R20, `rtl_verify.sweep(only=…)`, `tests/test_v10.py::test_big_config_matches_golden` |
+| Suite sharding (MK27, PRD R19) | The split that lived in my shell history is now in the repo: `slow` / `gated` markers in `pyproject.toml`, `tools/suite.sh`, CI running the shards separately, and `tests/test_suite_shards.py` proving they partition the suite exactly. **Measured:** fast 367 tests ≈ 5 min, slow 41 ≈ 5 min, gated 2 ≈ 3 min — the fast shard is most of the *tests* but not of the *time*, and the runner says so | `docs/PRD.md` R19, `tools/suite.sh`, `tests/test_suite_shards.py` |
+| GUI coverage (MK26, PRD R18) | Found a **product defect no test had caught**: fourteen endpoints with no screen — MK12, MK13, MK15, MK18 and MK22–MK25 were all API-only, so a device engineer couldn't reach eight releases of work. New **Device Chain** tab: consistency table, trap-density accuracy curve, knob maps (both drives), short-channel, and a **paste-your-own-table** calibration card. `tests/test_gui_coverage.py` fails if a number-producing endpoint loses its screen or an exemption goes stale | `docs/PRD.md` R18, `frontend_react/src/components/DeviceChain.jsx`, `tests/test_gui_coverage.py` |
+| Cross-model consistency (MK25, PRD R17) | The capacitor solve, the transistor and the short-channel analysis checked against each other for the first time. They agree: the two thresholds differ by **exactly the stated 0.45 V flat-band offset** (0.44996–0.44999 V across five stacks), φF and Cox are bit-identical. The 20–36 µV residual is shown to be discretisation **plus** the difference between how each model defines Vt — asserted as converging, not as zero. Six checks, `/api/tcad/consistency` | `docs/PRD.md` R17, `backend/core/consistency.py`, `tests/test_consistency.py` |
+| Gate-voltage drive (MK24, PRD R16) | The fix for MK23's finding: driven by **gate voltage** instead of surface potential, doping and oxide are both live — weight spread spans **0.07 → 10.32** across the same nine stacks that were bit-identical before. `Vg → psi_s` inverts the solver's own grid to <1e−6 V (binary search, no second solve); the default path is unchanged. Five checks, `/api/benchmark/knobs/vg` | `docs/PRD.md` R16, `traps.surface_electrons_vg`, `benchmark.knob_sensitivity_vg` |
+| Knob sensitivity (MK23, PRD R15) | The PRD asks about *"Na, tox or the trap density"* — all three answered, with the regime. **Trap density** is live everywhere; **doping** is live only while traps aren't saturated (100× Na = **0.0 %** change at 1 V, **33 %** at 0.8 V); **tox** isn't a weight knob at all — the synapse is driven by surface potential, so it moves the gate voltage (0.23 → 0.87 V) and not the occupancy. Five checks, `/api/benchmark/knobs` | `docs/PRD.md` R15.5, `benchmark.knob_sensitivity`, `tests/test_device_weights.py` |
+| Device-derived weights (MK22, PRD R15) | The PRD's opening promise, made true: crossbar weights are built from **differential pairs of trap-based devices**, and accuracy is measured against the trap density that produced them. Found and fixed a **dead parameter** — `nt_cm2` was validated, defaulted and never used in the physics. Accuracy **48.7 % → 87.5 %** as Nt goes 1e11 → 3e12, then 82.5 % at 1e13 as the weights saturate: in a trap synapse, **traps are a resource** | `docs/PRD.md` R15, `docs/SYNAPSE_DIRECTION.md`, `backend/core/benchmark.py`, `/api/benchmark/traps` |
+| Reproducibility (MK21, PRD R12/R8) | All nine checked-in vectors regenerate **byte-for-byte** from the golden generators, checked on every run — this is the check that would have caught the MK9 stale-vector bug before the debug session. Plus R8: a real Yosys run is asserted to carry tool, version and cell counts (50 LUTs / 7 FFs for `lif_neuron`), and every design names files that exist. Nine tests | `tests/test_reproducibility.py` |
+| RTL conformance (MK20, PRD R9) | Mutation coverage per module, machine-checked. Found **four modules with no mutant at all** — `crossbar_core`, `multichip_chain`, `noc_mesh`, `snn_tile` — so nothing had shown their testbenches could fail. Four mutants added, **23/23 caught**. `tests/test_rtl_conformance.py` fails if a module loses its mutant, or if a module is reachable by no testbench directly or through its parent. `docs/COMPONENTS.md` now generated from `COMPONENT_STATUS` | `tests/test_rtl_conformance.py`, `tools/components_doc.py`, `docs/COMPONENTS.md` |
+| PRD conformance (MK19) | The PRD's own promises, machine-checked. Found two live defects: the multi-chip link was still labelled **`not-implemented`** four releases after it was built, and the benchmark / I-V / joint-fit numbers had **no component entry at all**. Both fixed, and `tests/test_prd_conformance.py` now fails if a number-producing module is unlabelled or a requirement has no home. `docs/PRD_TRACE.md` generated, not written. **R12 verified for real**: clean venv from `pyproject.toml` alone runs 43 tests | `docs/PRD.md` R10/§7, `tests/test_prd_conformance.py`, `tools/prd_trace.py` |
+| Joint calibration (MK18, PRD R14) | **device-model**: one parameter set fitted to a C-V **and** an Id-Vg table — Na, tox, flat-band offset and **mobility**, with no prior. Recovers Na to **0.0007 dex** and mobility to 0.13 % on the default stack, 0.00004 dex on a second stack, 0.0036 dex at 1 % noise. The control stays in the check set: I-V alone with a 1 nm-wrong tox is still 0.375 dex off, so the gain is from information, not from a better optimiser | `docs/CALIBRATION_RECOVERY.md` §10, `calibrate.fit_joint`, job `calibrate_joint` |
+| Review fixes (MK17) | The MK16 review's nine findings, each with a test that failed first. **F1:** request models reject unknown fields (`extra="forbid"`, 24 models) — a typo used to return a plausible simulation of the wrong thing. **F2/F3:** the job queue is capped (32) and trims on finish; jobs have a deadline. **F4:** no negative current in reverse (the first fix was in the wrong branch). **F5–F9:** guards and boundary validation | `AttoCore_Review_MK16.md`, `tests/test_review_fixes.py` |
+| Task benchmark (MK16) | **golden-model**: four rate-coded spike patterns, nearest-centroid readout calibrated on the **nominal** chip and tested on a **varied** one. Accuracy **97.5 %** at σ=0, 92.5 % at σ_ln 0.3, **69.2 %** at σ_ln 1.0. The device link puts it in one table: a 100×100 nm device at Na 1e17 has σ_Vt = 5.5 mV from random dopant fluctuation → 94.2 % accuracy, i.e. **3.3 points lost to RDF alone**. Five checks, 1.5 s | `docs/PRD.md` R13, `backend/core/benchmark.py`, `/api/benchmark`, GUI tab **Benchmark** |
+| I-V calibration (MK15) | **device-model**: fits an Id-Vg table and recovers **mobility**, which the C-V model does not contain — 0.01 % noiseless, 0.7 % at 1 % noise. Also measures the trap: with a 1 nm error in tox the fit still matches the curve to 0.003 dex while Na is off 0.375 dex, so **Id-Vg alone cannot separate Na from tox** — fit C-V first. Six checks, 1.3 s for the whole study (closed form) | `docs/CALIBRATION_RECOVERY.md` §9, `backend/core/calibrate.py`, `/api/tcad/calibrate/iv`, `/api/tcad/calibrate/iv/study` |
+| Calibration recovery (MK13, fixed MK14) | **device-model**: does the fitting tool recover parameters it was given? Synthetic C-V at known (Na, tox, dv) → fit → compare. Noiseless: **0.0009 dex, 0.01 %**; at 1 % noise **0.021 dex** with the residual at 0.0079 (it was 0.079 before MK14 removed the early exit — a bad local minimum that a 1 % table let through). Seven checks incl. whether the reported 3σ band covers the actual error. Validates the **fitter, not the physics** | `docs/CALIBRATION_RECOVERY.md`, `backend/core/calibrate.py`, `/api/tcad/calibrate/recover`, job `calibrate_recovery` |
+| Short-channel electrostatics (MK12) | **device-model**: natural-length analysis — `λ = √((ε_si/ε_ox)·tox·Xj) = 17.3 nm`, threshold lowering `(Vbi+Vds)exp(−L/2λ)`, so roll-off and DIBL are one exponential and **neither is fitted**. Replaces MK11's hand-picked η0/L0; the fit matched only at the length it was tuned at and is 17× off at 0.25 µm. 8 checks, all identities. Analytic theory, not a 2D Poisson solve | `docs/SHORTCHANNEL.md`, `backend/core/shortchannel.py`, `tests/test_shortchannel.py`, `/api/tcad/shortchannel` |
+| MOSFET short channel (MK11) | **device-model**: velocity saturation (`I_d = W C_ox v_sat V_ov²/(V_ov+E_cL)`) and DIBL (`V_t,eff = V_t − ηV_ds`), so 0.1 µm devices are modelled instead of refused. 14 checks incl. the velocity-saturation exponent, `g_ds = g_m η`, and the square law recovered as `v_sat → ∞`. DIBL's η is phenomenological and says so | `docs/MOSFET_DIRECTION.md` §5, `backend/core/mosfet.py`, `tests/test_mosfet.py` |
+| MOSFET I-V (MK6) | **device-model**: gradual-channel long-channel n-MOSFET — Id–Vg, Id–Vd, Vt, gm, subthreshold slope. 9 checks against closed-form theory (square law, linear region, body effect, off-state slope, blend). First transistor in the project; no 2D electrostatics, velocity saturation or DIBL, `L < 0.5 µm` refused | `docs/MOSFET_DIRECTION.md`, `backend/core/mosfet.py`, `tests/test_mosfet.py`, `/api/tcad/mosfet` |
+| Trap-based synapse (MK5) | **device-model**: interface traps with capture/emission times driven by the MOS surface potential; occupancy, conductance and pulse response. 7 checks incl. detailed balance against Fermi–Dirac and closed form vs RK4. Replaces the variability module's stated exp((Vg−Vt)/nVt) link with a model that has time in it. One trap level, no dispersion, not calibrated | `docs/SYNAPSE_DIRECTION.md`, `backend/core/traps.py`, `tests/test_traps.py`, `/api/tcad/traps` |
+| 1D MOS Poisson solver | **device-model**: 7 closed-form checks incl. grid convergence | `tests/test_tcad_mos.py` |
+| Schrodinger-Poisson layer | **device-model**: 12 checks (eigensolver vs infinite and triangular wells, Gauss, normalisation, trends) | `tests/test_tcad_sp.py` |
+| sigma_Vt to crossbar Monte Carlo | **device-model, assumption-based**: sigma_Vt analytic (textbook form, constant not re-checked); the Vt-to-weight link is a stated subthreshold assumption | `/api/tcad/variability` |
+| C-V fitting tool | **Tool tested on synthetic data only**: recovers Na, tox and a voltage offset from data generated with known values plus 1% noise. No measured data ships, so no device is calibrated | `tests/test_calibrate.py`, `/api/tcad/calibrate` |
+| API and GUI | Live-tested: validation parity on all width/shift endpoints; every screen driven in real Chromium (51 checks); optional bearer-token auth | `tests/test_api_validation.py`, `tests/test_auth.py`, `tests/e2e` |
+| Python 3.11 and 3.13, Node 20 and 22 | Full suite passes on Python 3.11 and 3.13; GUI builds with Node 20 and 22 (dependencies installed with Node 22) | run locally |
 
-# Regression tests:
-python3 -m pytest tests/ -v
-```
+## What is not verified or not done
 
-## GitHub setup
+- **GitHub Actions has never run.** CI and release workflows are written but untested on GitHub until you push. The same steps were run locally from a clean clone.
+- **The power figure is an estimate with an assumed capacitance.** Absolute watts mean nothing; energy is not monotonic in spike rate (measured); idle reads 0 because clock and leakage are not modelled. Timing is nextpnr's estimate for one iCE40 device only (of the v0.10 tops only `snn_tile` and `aer_router` were placed; the NoC modules do not fit the device's I/O pins as top levels); ECP5 and ASIC flows are not run. Formal coverage is two small property sets, not full correctness.
+- **The STDP engine is exact only for isolated events, and lanes do not change that.** `LANES` multiplies how many synapses are serviced per cycle but a newer event on a still-pending synapse still overwrites the older one. Measured on the golden models (L1 distance of final weights from the ideal model, mean of 5 seeds, 600 cycles): 4x4 at 15% spike density 60 / 55 / 43 for 1 / 2 / 4 lanes; 8x8 at 5% 150 / 85 / 65; 16x16 at 10% 935 / 924 / 890 (about 50 updates arrive per cycle against a capacity of 1 to 4, so the engine is far behind at any tested lane count).
+- **Size:** flag state still grows with the square of the network. with the MK10 counter engine 4x4 already needs 3142 LUTs at 1 lane and 8x8 11915 (HX8K: 7680 logic cells), so neither 8x8 nor 16x16 was placed; the earlier 16x16 figures were for the retired flag engine. Lanes up to 16 and sizes up to 32x32 are RTL-simulated against the golden model, but only 4x4 and 8x8 (1 lane) were re-synthesised at MK78.
+- **RTL sweep coverage:** random stimulus on the configurations listed above; sizes above 32x32, widths above 12 and lane counts above 16 are not simulated.
+- **Device models are not calibrated to measurement.** The fitting tool exists but no measured data ships. No fixed charge, no polysilicon depletion; the quantum solve has no non-parabolicity, no oxide penetration and classical holes. Not a replacement for Sentaurus or Silvaco.
+- **Router, mesh and flow control scope:** back-pressure protects the network, not the spikes. When the mesh refuses a packet the injector's pending flag stays set and a newer spike from the same neuron merges into it (counted as a drop); measured drops did not fall with deeper FIFOs and the cause was not isolated. Mesh traffic is single-flit unicast with XY routing, no virtual channels, no multicast, no multi-chip. The new tops have Yosys cell counts only (4x4 mesh of routers at depth 4: 11825 LUTs, far beyond one HX8K) and no place-and-route. There is no GUI screen for the mesh or power yet (API and CLI only); the old Network screen still shows the Python chain.
+- **Not implemented:** a 2D device solver. A separate older formula in `estimate_hardware_metrics` (a fixed coefficient per LUT and flip-flop, used by the GUI hardware view) is not activity-based; use `/api/power` instead. Authentication is a single optional bearer token (`ATTOCORE_TOKEN`): no TLS, no rate limit, no user accounts.
+- Not checked: trademark or patent landscape. Have a lawyer look before commercial use.
 
-This repo is ready to push as-is:
+## Release history
 
-```bash
-git remote add origin git@github.com:LKSH-GNDJ/attocore.git
-git branch -M main
-git push -u origin main
-```
+### MK79 with audit fixes and a new GUI
 
-CI (`.github/workflows/ci.yml`) runs automatically on push/PR to `main`
-and covers Python tests, a live FastAPI boot check, both Verilog
-testbenches via Icarus Verilog, and a React production build -- the four
-things this sandbox had no network access to verify itself.
+- Audit fixes F1 to F9 (`MK2_CHANGELOG.md`). F9 was a real bug: "Run formal proofs" and "Run configuration sweep" failed in a browser, and no Python test could see it.
+- The README resource numbers for the STDP engine were for a retired engine. They are re-measured.
+- The GUI has a new look: a light page, one accent colour, a grouped left rail, and evidence labels that use line style (solid or dashed) instead of five colours.
 
-## Audit log
+### Earlier
 
-A debug/audit pass (carried over from Phase 1, extended in Phase 2) found
-and fixed one real hardware bug plus several smaller issues:
+This tree is **MK79**: 0.10.0 plus every fix in `MK2_CHANGELOG.md` and three feature layers on top — the job queue, solver caching and missing GUI screens (MK2), the off-chip serial link (MK3, `docs/MULTICHIP.md`), multi-chip routing (MK4, `docs/MULTICHIP_ROUTING.md`), trap-based synapse physics (MK5, `docs/SYNAPSE_DIRECTION.md`), the MOSFET I-V model (MK6, `docs/MOSFET_DIRECTION.md`), a placeable NoC (MK7, `docs/NOC_PLACEMENT.md`), correlated population input (MK8, `docs/INPUTS.md`), STDP fidelity work (MK9 event counters, MK10 per-magnitude counters — `docs/STDP_FIDELITY.md`), MOSFET short-channel effects (MK11, `docs/MOSFET_DIRECTION.md` §5), the natural-length electrostatics that replaced their fitted constant (MK12, `docs/SHORTCHANNEL.md`), a recovery study for the fitting tool (MK13), the optimiser fix that study found (MK14), I-V fitting that adds mobility as a second observable (MK15) — all in `docs/CALIBRATION_RECOVERY.md` — the task benchmark that turns the whole chain into an accuracy number (MK16, `docs/PRD.md` R13), and a guided tour with machine-checked numbers (MK29, `docs/TOUR.md`). Every one of those documents also lists what was deliberately left alone.
 
-**Accumulator headroom bug (fixed).** `ACC_WIDTH` in `lif_neuron.v` was
-originally `WIDTH + 2`, independent of `IN_WIDTH`. Since the GUI allows
-`IN_WIDTH` up to 16 while `WIDTH` can be as low as 4, the intermediate sum
-could exceed what `ACC_WIDTH` bits represent and silently wrap around in
-two's complement instead of triggering overflow -> spike -- wrong (usually
-missed) spikes with no visible symptom for small test values. Found by
-emulating the RTL's exact fixed-width arithmetic in Python and diffing
-against the golden model: **33 of 105 tested configs disagreed.** Fixed
-with `ACC_WIDTH = max(WIDTH, IN_WIDTH) + 3`; re-verified at 0/105
-mismatches. Permanent regression test: `tests/test_accumulator_width.py`.
+## Releases
 
-**Same class of bug, checked proactively in Phase 2.** Before shipping
-`crossbar_core.v`, its two-stage arithmetic (weighted-sum accumulator ->
-per-neuron LIF core) was checked the same way across the crossbar's full
-parameter space (108 configs). Result: 0 mismatches on the first pass --
-the fixed `ACC_WIDTH` formula from the Phase 1 fix generalized correctly.
-Permanent regression test: `tests/test_crossbar_arithmetic.py`.
-
-**Two real bugs in `stdp_update.v`'s pending-update queue (fixed).** A
-follow-up debug pass wrote a Python emulation of the queue's pointer
-arithmetic rather than trusting the "architecturally reasoned through"
-label the file originally shipped with. First bug: 7-bit pointers (sized
-for a different circular-buffer pattern) were used unmasked as indices
-into a 64-entry array, out of range for pointer values 64-127. Second bug,
-introduced while fixing the first: masking the array index to 6 bits while
-keeping the 7-bit pointer's full-check formula mixed two incompatible
-circular-buffer patterns -- the full check never tripped until the
-pointers were 127 apart, so a 100-item single-cycle burst produced **36
-silent collisions** instead of the expected 37 clean drops. Fixed by
-switching to 6-bit pointers matching `QUEUE_DEPTH` exactly (the simpler
-"waste one slot" pattern), where the two schemes can't be mixed. A third,
-independent issue was fixed in the same pass: the enqueue loop can add
-multiple entries in one clock cycle (the normal case), but was computing
-each entry's slot from `q_tail` itself, which only updates via
-non-blocking assignment -- multiple simultaneous enqueues would have
-collided on the same slot. Fixed with a blocking `next_tail` scratch
-pointer. All three verified via `tests/test_stdp_queue_mechanics.py`
-(0 collisions, 0 out-of-range, correct conservation across 5000 cycles of
-randomized concurrent bursts). This tests the queue's pointer mechanics
-only, not the STDP math itself -- see the updated honesty note at the top
-of `hdl/stdp_update.v`. CI now at least elaborates this file for syntax
-errors on every push, though no functional testbench exists for it yet.
-
-**Phase 3: the promised `stdp_update.v` testbench surfaced two more real
-bugs before it could even be built, plus confirmed a third by finally
-completing the loop.** Building `python/crossbar_stdp_golden.py` (a
-cycle-accurate model matching the hardware's actual deferred-update
-timing, as opposed to `backend/core/stdp.py`'s simplified immediate-update
-model) required tracing through `stdp_update.v`'s read/write timing by
-hand first, which found:
-
-- **LUT off-by-one.** The hardcoded `ltp_lut`/`ltd_lut` case statements
-  in `stdp_update.v` had bucket 7 mapped to 0, but `build_stdp_lut()`
-  actually computes 1 for that bucket (`round(3*exp(-7/4)) = round(0.521)
-  = 1`). The comment claiming these matched had never actually been
-  checked against the function it cited. Fixed by running the real
-  function and copying its output instead of re-deriving the formula by
-  eye.
-- **Read/write address mismatch.** `crossbar_core.v` had no weight *read*
-  port at all -- only write. The natural-looking fix (routing
-  `weight_rdata` through the existing registered write-address output)
-  would have read one queue entry's weight while writing a *different*
-  entry's address to it, because the write address is a registered
-  (one-cycle-delayed) signal. Fixed by adding a genuinely separate,
-  purely combinational read port to `crossbar_core.v`, driven directly
-  from the queue head in `stdp_update.v`, so a given cycle's
-  read-modify-write always refers to the same synapse. Found by tracing
-  through the timing by hand *before* writing the testbench, not by
-  running one -- the testbench came after, once the design being tested
-  was no longer obviously broken.
-- With those fixed, `hdl/crossbar_stdp_tb.v` (new) wires
-  `crossbar_core.v` + `stdp_update.v` together and checks both the
-  post-synaptic spike raster and the final learned weight matrix against
-  `python/crossbar_stdp_golden.py`. `tests/test_stdp_hardware_timing.py`
-  separately sanity-checks the golden model itself (weight bounds,
-  determinism, no-spikes-means-no-learning). CI runs the full integration
-  testbench with Icarus Verilog on every push.
-
-**Smaller fixes:** an unused `ValidationError` import in `backend/api.py`;
-a missing `shift_n < width` validator on `HdlRequest` (present on
-`SimulateFixedRequest` but not the other schema, causing inconsistent 422
-vs. 400 for the same bad input); both frontends could select an invalid
-`shift_n >= width` via independent sliders -- now clamped live; and the
-heuristic resource/power estimator was sized off the old (buggy)
-`WIDTH + 2` formula.
+`VERSION` is the single source of truth. Tag `vX.Y.Z` to match it and push the tag; the Release workflow runs the tests, builds the GUI and attaches a bundle with the GUI prebuilt. Steps are in `docs/RELEASE_MANUAL.md`; history in `CHANGELOG.md`.
 
 ## Citations (concepts only, no code copied)
 
-- Frenkel, C. et al., "ODIN: A Bit-Parallel, Multiplier-Less Digital
-  Neuromorphic Core," IEEE Trans. Biomedical Circuits and Systems, 2019.
-  ODIN's HDL is under the Solderpad Hardware License; docs under CC-BY 4.0.
-  No ODIN source files are included here.
-- Furber, S. et al., the SpiNNaker project (Univ. of Manchester) --
-  conceptual inspiration for AER/multicast routing (not yet implemented).
+- Frenkel, C. et al., "ODIN: A Bit-Parallel, Multiplier-Less Digital Neuromorphic Core," IEEE TBioCAS, 2019. No ODIN source is included.
+- Furber, S. et al., SpiNNaker: conceptual inspiration for the AER router.
 
-## Licensing summary
+## License
 
-- **This repo's original code and logos:** MIT (see `LICENSE`).
-- **numpy, matplotlib, fastapi, pydantic, jinja2, uvicorn:** BSD / MIT.
-- **react, react-dom, vite, recharts, Chart.js (CDN):** MIT.
-- **PyTorch / snnTorch / Norse** (optional, later phases): BSD / MIT /
-  LGPL-3.0 respectively.
-- Not legal advice; have an actual lawyer review this before any
-  commercial FPGA deployment, especially regarding the ODIN/SpiNNaker-
-  adjacent patent landscape.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/attocore_logo_white.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/attocore_logo.svg">
+    <img alt="AttoCore logo" src="assets/brand/attocore_logo.svg" width="260">
+  </picture>
+</p>
 
-## Suggested Phase 4
-
-- Actually run `crossbar_stdp_tb.v` (and the other testbenches) through
-  Icarus Verilog somewhere with real simulator access, and fix whatever
-  it finds -- everything in this repo's HDL has been golden-model
-  verified at the arithmetic/timing level by hand-tracing and Python
-  emulation, but genuinely running the RTL through a simulator is still
-  the one thing that hasn't happened anywhere in this project.
-- Replace the heuristic resource/power estimator with a real synthesis
-  call (`yosys` is easiest to integrate without a Xilinx license).
-- AER/NoC routing for multi-core spike delivery.
-- Persist full traces (not just summaries) to `data/` for run comparison
-  in the GUI.
+MIT, Copyright (c) 2026 Lokesh Gundoju (LKSH-GNDJ). Dependencies are permissively licensed (FastAPI, Pydantic, Jinja2, uvicorn, React, Vite, recharts).

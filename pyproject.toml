@@ -1,0 +1,115 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+# MK2: there was no packaging at all - cli.py and rtl_verify.py both did sys.path.insert(0, ROOT), and
+# the database path was hard-coded next to the source. This makes `pip install -e .` work and gives the
+# data directory an override (ATTOCORE_DATA_DIR, see backend/core/persistence.py).
+[project]
+name = "attocore"
+version = "0.10.0+mk79"
+description = "Educational neuromorphic simulator: LIF neuron, crossbar, STDP, AER/NoC RTL, and a TCAD-lite device side"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Lokesh Gundoju (LKSH-GNDJ)" }]
+dependencies = [
+    "fastapi==0.162.0",
+    "uvicorn[standard]==0.54.0",
+    "pydantic==2.13.5",
+    "jinja2==3.1.6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.1.1", "httpx==0.28.1", "ruff>=0.6"]
+# tests/test_gui_render.py also needs `npm install` in frontend_react (react, jsdom, esbuild)
+
+[project.urls]
+Homepage = "https://github.com/LKSH-GNDJ/attocore"
+Source = "https://github.com/LKSH-GNDJ/attocore"
+Issues = "https://github.com/LKSH-GNDJ/attocore/issues"
+
+[project.scripts]
+attocore = "cli:main"
+
+[tool.setuptools]
+packages = ["backend", "backend.core", "backend.models"]
+# MK33: cli.py is a ROOT MODULE, not a package. Without this line `pip install .` ships no `cli` module and
+# the documented `attocore` console script fails with ModuleNotFoundError - which is exactly what happened
+# for every install that was not a source checkout.
+py-modules = ["cli"]
+include-package-data = true
+
+[tool.setuptools.package-data]
+backend = ["templates/*.j2"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+
+[tool.ruff.lint]
+# F = pyflakes, E4/E9 = import and syntax errors. E7 is left out on purpose: this codebase
+# writes `a = 1; b = 2` in places, and reformatting it is not what the audit asked for. The project is deliberately not PEP8-pedantic; this catches
+# unused imports and variables, undefined names and shadowing, which is what the audit found.
+select = ["E4", "E9", "F"]
+ignore = ["E501", "E731", "E741"]
+
+[tool.ruff.lint.per-file-ignores]
+# The static GUI mount has to be registered after every /api route; snn_golden imports noc below the
+# tile models to avoid a cycle. Both are deliberate, not accidents.
+"backend/api.py" = ["E402"]
+"backend/core/snn_golden.py" = ["E402"]
+
+[tool.pytest.ini_options]
+# MK27 / PRD R12: the suite is SHARDED, and the shards live here rather than in whoever's shell history.
+#
+#   pytest -m "not slow"            the default: everything that finishes in a couple of minutes
+#   pytest -m slow                  the long ones (TCAD solves, calibration fits, heavy configs)
+#   ATTOCORE_SLOW=1 pytest -m gated the checks that only run when explicitly asked (full mutation run)
+#   pytest                          everything, if you have the time
+#
+# A test is `slow` when it does real numerical work or drives a tool; `gated` when it is skipped unless
+# ATTOCORE_SLOW=1. tools/suite.sh runs the shards in order and is what CI calls.
+markers = [
+    "slow: takes more than ~10 s (TCAD solves, calibration fits, synthesis, heavy RTL configs)",
+    "gated: skipped unless ATTOCORE_SLOW=1 (full mutation run)",
+]
+
+[tool.coverage.report]
+# MK38 (audit G8): a floor, measured on the fast shard in 2026-11. It is a floor for the SELECTION being run:
+# the slow tests are what cover tcad_sp (12 % fast / 98 % with its own tests), formal, jobs and rtl_verify.
+# tools/coverage.sh enforces it. No mypy yet - that half of G8 stays open and is stated as such.
+fail_under = 60
+skip_covered = true
+
+[tool.mypy]
+# MK40 (audit G8, second half): type checking runs, and it runs in CI.
+python_version = "3.11"
+ignore_missing_imports = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+# Not strict: this codebase is deliberately dynamic in places (dict-shaped payloads across the API boundary),
+# and a strict pass would be a typing rewrite, not a bug hunt. The point of running mypy here is to catch the
+# class of error it just caught - a None that gets indexed.
+
+[[tool.mypy.overrides]]
+# Modules whose payloads are dicts threaded through the API and the golden models. Typing them properly is a
+# separate piece of work; ignoring them is recorded here rather than left to drift. Each entry is a debt with a
+# reason, and tests/test_type_check.py fails if this list grows.
+#
+# MK76: aer (2 errors) and mosfet (2 errors) came OFF this list. aer's were a shadowed loop variable - `t` used
+# for a routing table and then for a cycle index - which is a trap for the next edit, not a typing nicety.
+#
+# MK47: traps (2 errors) and synth (2 errors) were annotated and came OFF this list. Both turned up something:
+# synth guarded nextpnr's availability with one call and then used a different call's result, so the two could
+# disagree and subprocess.run would have received None.
+module = [
+    # dict/list payloads whose element types are not annotated; a typing pass is separate work, not a bug hunt
+    "backend.core.noc",
+    "backend.core.rtl_verify",
+    "backend.core.calibrate",
+    "backend.core.formal",
+    "backend.core.power",
+    "backend.api",
+]
+ignore_errors = true
